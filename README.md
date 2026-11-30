@@ -96,6 +96,16 @@ The upstream `writing-for-agents` dependency and relevant skill mechanics are bu
 
 See [upstream and maintenance notes](skills/retro/references/upstream.md) for provenance and the dependency decision.
 
+## Slack voice
+
+Post and reply on Slack on your behalf in your own tone, ending each message with a small italic note naming the agent, harness and session (the T3 Code thread title when available), e.g. `_🤖 Sendt av Claude Opus 5.5 for Andreas · T3 Code · «Kanseller med gebyr»_`. The tone lives in [references/voice.md](skills/slack-voice/references/voice.md); edit it to fit your own voice. Posting needs a Slack connector or MCP server in the agent.
+
+```bash
+npx --yes skills add angularsen/skills --skill slack-voice --agent claude-code codex --global --yes
+```
+
+Agents pick it up when asked to "reply on Slack" or "notify on Slack when deployed".
+
 ## Skills
 
 | Skill | Description |
@@ -103,6 +113,7 @@ See [upstream and maintenance notes](skills/retro/references/upstream.md) for pr
 | [agent-cleanup](skills/agent-cleanup/) | Reclaim CPU and memory from leftover agent sessions, dev servers, tests, and automation helpers |
 | [babysit-pr](skills/babysit-pr/) | Coordinate cross-provider PR review, fixes, CI and re-review with a user-controlled completion policy |
 | [clonvex-dev-setup](skills/clonvex-dev-setup/) | Bootstrap a Clerk + Convex project with local and cloud dev modes (framework-agnostic) |
+| [slack-voice](skills/slack-voice/) | Post Slack messages in your voice with an agent/session footer |
 | [retro](skills/retro/) | Review session evidence and recommend improvements; includes its writing guide and T3/Codex/Claude session discovery |
 | [squash-branch](skills/squash-branch/) | Checkpoint, merge main, squash feature/submodule branches and publish with explicit leases |
 | [shy](skills/shy/) | Analyze and resolve Git merge/rebase conflicts with generated 3-way diffs and careful rebase scope checks |
