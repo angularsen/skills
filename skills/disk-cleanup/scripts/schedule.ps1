@@ -32,14 +32,14 @@ switch ($Action) {
         $shell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh.exe" } else { "powershell.exe" }
         $extra = ($CleanupArgs | ForEach-Object { if ($_ -match '\s') { "'$_'" } else { $_ } }) -join " "
         $command = "& '$Script' $extra *>> '$Log'"
-        $action = New-ScheduledTaskAction -Execute $shell `
+        $taskAction = New-ScheduledTaskAction -Execute $shell `
             -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"$command`""
         $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(10) `
             -RepetitionInterval (New-TimeSpan -Hours $EveryHours)
         $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries `
             -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew -Priority 7
         $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
+        Register-ScheduledTask -TaskName $TaskName -Action $taskAction -Trigger $trigger -Settings $settings `
             -Principal $principal -Description "Deletes build output in idle agent worktrees and prunes unused Docker images" `
             -Force | Out-Null
         Write-Output "Installed: every $EveryHours h, log $Log"
