@@ -72,6 +72,30 @@ npx skills add angularsen/skills --skill agent-cleanup --agent claude-code codex
 
 Invoke with `$agent-cleanup` in Codex, `/agent-cleanup` in Claude Code, or ask to clean up leftover agent processes. Uses available host tools on macOS, Linux, or Windows; no bundled daemon or cleanup dependency.
 
+## Disk cleanup
+
+Free disk from idle agent worktrees (build output only), package caches and Docker, and run it on a schedule. Install globally on each machine:
+
+```bash
+npx skills add angularsen/skills --skill disk-cleanup --agent claude-code codex --global --yes
+```
+
+Invoke with `$disk-cleanup` in Codex, `/disk-cleanup` in Claude Code, or ask to free disk space. The agent runs the bundled script, then asks before clearing package caches, removing whole worktrees or restarting Docker.
+
+Set up periodic cleanup, every 6 hours by default, from the installed skill folder:
+
+```bash
+# macOS (launchd) or Linux (crontab)
+bash ~/.agents/skills/disk-cleanup/scripts/schedule.sh install
+```
+
+```powershell
+# Windows (Task Scheduler)
+& "$HOME\.agents\skills\disk-cleanup\scripts\schedule.ps1" install
+```
+
+The scheduled run deletes only rebuildable build output (`node_modules`, `.next`, .NET `bin`/`obj`, native builds) in Git checkouts under `~/.t3/worktrees`, `~/.codex/worktrees` and `~/conductor/workspaces` that have been idle for 24 hours, and Docker images and build cache unused for 7 days. It never removes source, uncommitted changes, containers or volumes. Use `status` or `uninstall` in place of `install`, and run `cleanup.sh --dry-run` (`cleanup.ps1 -DryRun`) to preview.
+
 ## Retro
 
 Review an agent session and suggest evidence-backed improvements to its instructions, tools, navigation, and checks. Adapted from [Matt Pocock's retro](https://github.com/mattpocock/skills/tree/main/skills/engineering/retro), with portable T3 Code, Codex, Claude Code, and Git worktree discovery.
@@ -111,6 +135,7 @@ Agents pick it up when asked to "reply on Slack" or "notify on Slack when deploy
 | Skill | Description |
 |-------|-------------|
 | [agent-cleanup](skills/agent-cleanup/) | Reclaim CPU and memory from leftover agent sessions, dev servers, tests, and automation helpers |
+| [disk-cleanup](skills/disk-cleanup/) | Free disk from idle agent worktrees, caches and Docker, manually or on a schedule (macOS, Linux, Windows) |
 | [babysit-pr](skills/babysit-pr/) | Coordinate cross-provider PR review, fixes, CI and re-review with a user-controlled completion policy |
 | [clonvex-dev-setup](skills/clonvex-dev-setup/) | Bootstrap a Clerk + Convex project with local and cloud dev modes (framework-agnostic) |
 | [slack-voice](skills/slack-voice/) | Post Slack messages in your voice with an agent/session footer |
