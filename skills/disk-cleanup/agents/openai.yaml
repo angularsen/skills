@@ -1,0 +1,6 @@
+interface:
+  display_name: "Disk Cleanup"
+  short_description: "Free disk from agent worktrees, caches and Docker"
+  default_prompt: "Use $disk-cleanup to free disk space from idle agent worktrees, caches and Docker, and show what was removed."
+policy:
+  allow_implicit_invocation: true
