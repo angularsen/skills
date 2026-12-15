@@ -124,8 +124,7 @@ class Tally:
         """Names invoked through the Skill tool or a SKILL.md read, or installed. Drops built-in slash
         commands and shell variables that only look like `/name` or `$name`."""
         return sorted(n for n in self.invocations
-                      if n in self.known or n.split(":")[-1] in self.known
-                      or self.by_source[n].keys() & {"tool", "read"})
+                      if n in self.known or self.by_source[n].keys() & {"tool", "read"})
 
     def together(self, names: list[str]) -> dict[str, int]:
         """Pairs of skills used in the same session, in at least two sessions."""
@@ -214,31 +213,52 @@ def installed_skills() -> set[str]:
     return names
 
 
-SNAPSHOT_FILE = re.compile(r"^\d{4}-\d{2}-\d{2}-[A-Za-z0-9-]+\.json$")
-SNAPSHOT_KEYS = {"schema", "machine", "since", "until", "sessions", "user_messages", "skills", "phrases"}
+MACHINE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}$")
+SNAPSHOT_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2})-([A-Za-z0-9][A-Za-z0-9-]{0,62})\.json$")
 
 
-def is_snapshot(path: Path) -> bool:
-    """A file this script wrote: the right name and the snapshot's own keys, nothing that could hold text."""
-    if not SNAPSHOT_FILE.match(path.name):
-        return False
+def read_snapshot(path: Path):
+    """The snapshot in `path` if it is exactly what this script writes (names and counts only), else None."""
+    m = SNAPSHOT_FILE.match(path.name)
+    if not m:
+        return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(data, dict) and SNAPSHOT_KEYS <= data.keys() and all(VALID_NAME.match(k) for k in data["skills"])
+        d = json.loads(path.read_text(encoding="utf-8"))
+        dt.date.fromisoformat(m.group(1))
+        dt.date.fromisoformat(d["since"])
+        dt.date.fromisoformat(d["until"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+    def counts(x, keys=None):
+        return isinstance(x, dict) and all(isinstance(v, int) and not isinstance(v, bool) for v in x.values()) \
+            and all((k in keys) if keys else VALID_NAME.match(k) for k in x)
+
+    ok = (isinstance(d, dict)
+          and set(d) == {"schema", "machine", "since", "until", "timezone", "sessions", "user_messages", "skills",
+                         "used_together", "unused_installed", "phrases", "phrase_patterns"}
+          and d["schema"] == 1 and d["machine"] == m.group(2) and d["timezone"] == "UTC"
+          and counts(d["sessions"], {"claude", "codex"}) and counts(d["user_messages"], {"claude", "codex"})
+          and isinstance(d["skills"], dict)
+          and all(VALID_NAME.match(k) and isinstance(v, dict) and set(v) == {"invocations", "sessions", "by"}
+                  and isinstance(v["invocations"], int) and isinstance(v["sessions"], int)
+                  and counts(v["by"], {"tool", "slash", "dollar", "read"}) for k, v in d["skills"].items())
+          and isinstance(d["used_together"], dict)
+          and all(isinstance(v, int) and len(k.split(" + ")) == 2 and all(VALID_NAME.match(n) for n in k.split(" + "))
+                  for k, v in d["used_together"].items())
+          and isinstance(d["unused_installed"], list)
+          and all(isinstance(n, str) and VALID_NAME.match(n) for n in d["unused_installed"])
+          and counts(d["phrases"], set(PHRASES)) and d["phrase_patterns"] == PHRASES)
+    return d if ok else None
 
 
 def snapshots(out: Path, machine: str) -> list[tuple[dt.date, Path]]:
+    """This machine's valid snapshots by last day. Anything else in the folder is ignored."""
     found = []
-    for p in out.glob("*.json"):
-        stem = p.stem
-        if len(stem) < 12 or stem[10] != "-" or stem[11:] != machine:
-            continue
-        try:
-            found.append((dt.date.fromisoformat(stem[:10]), p))
-        except ValueError:
-            continue
+    for p in out.glob(f"*-{machine}.json"):
+        d = read_snapshot(p)
+        if d and d["machine"] == machine:
+            found.append((dt.date.fromisoformat(p.name[:10]), p))
     return sorted(found)
 
 
@@ -329,13 +349,15 @@ def ensure_clone(out: Path, repo: str) -> bool:
                         + r"(\.git)?/?$", re.I)
     if (out / ".git").exists():
         top = git(out, "rev-parse", "--show-toplevel").stdout.strip()
-        urls = [git(out, "remote", "get-url", *flag, "origin").stdout.strip() for flag in ([], ["--push"])]
-        if not top or Path(top).resolve() != out.resolve() or not all(url_re.match(u) for u in urls):
+        urls = (git(out, "remote", "get-url", "--all", "origin").stdout.split()
+                + git(out, "remote", "get-url", "--push", "--all", "origin").stdout.split())
+        if not top or Path(top).resolve() != out.resolve() or not urls or not all(url_re.match(u) for u in urls):
             print(f"not published: {out} is not a clone of {repo}", file=sys.stderr)
             return False
         return True
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".metrics-clone-", dir=out.parent))
+    done = False
     try:
         r = subprocess.run(["git", "clone", "-q", f"https://github.com/{repo}", str(tmp / "repo")],
                            capture_output=True, text=True)
@@ -351,37 +373,56 @@ def ensure_clone(out: Path, repo: str) -> bool:
             (shutil.copytree if f.is_dir() else shutil.copy2)(str(f), str(tmp / "repo" / f.name))
         if out.exists():
             out.rename(tmp / "before")
-        (tmp / "repo").rename(out)
+        try:
+            (tmp / "repo").rename(out)
+        except OSError:
+            if (tmp / "before").exists():
+                (tmp / "before").rename(out)  # put the original back
+            raise
+        done = True
         return True
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        # Keep the temporary folder whenever it may hold the only copy of the original files.
+        if done or not (tmp / "before").exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+        else:
+            print(f"kept {tmp} for recovery", file=sys.stderr)
+
+
+def rebase_in_progress(out: Path) -> bool:
+    return any((out / git(out, "rev-parse", "--git-path", s).stdout.strip()).exists()
+               for s in ("rebase-merge", "rebase-apply"))
 
 
 def prepare(out: Path, repo: str) -> bool:
     """Verified clone, up to date, so this machine's earlier snapshots set the window."""
     if not private_repo(repo) or not ensure_clone(out, repo):
         return False
+    if rebase_in_progress(out):
+        print("not published: a rebase is in progress in the clone; finish or abort it", file=sys.stderr)
+        return False
     if git(out, "pull", "-q", "--rebase", "origin").returncode != 0:
-        git(out, "rebase", "--abort")
+        if rebase_in_progress(out):
+            git(out, "rebase", "--abort")  # the one this pull started
         print("could not update the clone; using the local snapshots", file=sys.stderr)
     return True
 
 
 def publish(out: Path, repo: str) -> int:
     try:
-        if any((out / git(out, "rev-parse", "--git-path", s).stdout.strip()).exists()
-               for s in ("rebase-merge", "rebase-apply")):
+        if rebase_in_progress(out):
             raise RuntimeError("a rebase is in progress in the clone; finish or abort it")
         if git(out, "symbolic-ref", "-q", "HEAD").returncode != 0:
             raise RuntimeError("HEAD is detached; check out the default branch")
         if git(out, "diff", "--cached", "--quiet").returncode != 0:
             raise RuntimeError("the clone has staged changes this script did not make")
-        pending = sorted(p.name for p in out.glob("*.json") if is_snapshot(p))
+        pending = sorted(p.name for p in out.glob("*.json") if read_snapshot(p))
         if pending:
             git(out, "add", "--", *pending, check=True)
         new = git(out, "diff", "--cached", "--name-only").stdout.split()
-        if new:
-            git(out, "commit", "-q", "-m", "snapshot: " + ", ".join(new), "--", *new, check=True)
+        if new and git(out, "commit", "-q", "-m", "snapshot: " + ", ".join(new), "--", *new).returncode != 0:
+            git(out, "reset", "-q", "--", *new)  # unstage our own files so the next run can retry
+            raise RuntimeError("git commit failed; snapshots kept for the next run")
         for attempt in range(3):
             if git(out, "pull", "-q", "--rebase", "origin").returncode != 0:
                 git(out, "rebase", "--abort")
@@ -400,10 +441,13 @@ def main() -> int:
     ap.add_argument("--since")
     ap.add_argument("--until")
     ap.add_argument("--out", default=str(Path.home() / ".agents" / "metrics"))
-    ap.add_argument("--machine", default=re.sub(r"[^A-Za-z0-9-]", "-", platform.node().split(".")[0]) or "machine")
+    ap.add_argument("--machine",
+                    default=re.sub(r"[^A-Za-z0-9-]", "-", platform.node().split(".")[0]).strip("-")[:63] or "machine")
     ap.add_argument("--if-due", type=int, metavar="DAYS")
     ap.add_argument("--publish", action="store_true")
     a = ap.parse_args()
+    if not MACHINE.match(a.machine):
+        ap.error("--machine: letters, digits and dashes only")
     out = Path(a.out).expanduser()
     repo = os.environ.get("SKILLS_METRICS_REPO", "angularsen/agent-metrics")
     ready = a.publish and prepare(out, repo)

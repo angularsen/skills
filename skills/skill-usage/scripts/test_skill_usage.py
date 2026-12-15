@@ -33,9 +33,14 @@ def claude_skill(name):
             "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": name}}]}}
 
 
-def snap_text(machine="pc"):
-    return json.dumps({"schema": 1, "machine": machine, "since": "a", "until": "b", "sessions": {},
-                       "user_messages": {}, "skills": {"review": {}}, "phrases": {}})
+def snap_text(machine="pc", **extra):
+    d = {"schema": 1, "machine": machine, "since": "2026-12-01", "until": "2026-12-15", "timezone": "UTC",
+         "sessions": {"claude": 1}, "user_messages": {"codex": 2},
+         "skills": {"review": {"invocations": 1, "sessions": 1, "by": {"tool": 1}}},
+         "used_together": {}, "unused_installed": ["ship"], "phrases": {"shorter": 1},
+         "phrase_patterns": su.PHRASES}
+    d.update(extra)
+    return json.dumps(d)
 
 
 def codex_user(text):
@@ -115,6 +120,15 @@ class SnapshotTests(unittest.TestCase):
         snap = json.loads((self.out / "2026-12-15-pc.json").read_text())
         self.assertEqual((snap["since"], snap["until"]), ("2026-12-01", "2026-12-16"))
 
+    def test_invalid_files_do_not_steer_the_schedule(self):
+        (self.out / "2026-12-14-pc.json").write_text('{"until": "2026-12-15", "note": "hello"}')
+        self.assertIsNone(su.read_snapshot(self.out / "2026-12-14-pc.json"))
+        (self.out / "2026-12-13-pc.json").write_text(snap_text(note="hello"))
+        self.assertIsNone(su.read_snapshot(self.out / "2026-12-13-pc.json"))
+        self.run_snap(until="2026-12-16", if_due=14)
+        self.assertTrue((self.out / "2026-12-15-pc.json").exists())
+        self.assertIsNotNone(su.read_snapshot(self.out / "2026-12-15-pc.json"))
+
     def test_not_due_includes_same_day_snapshot(self):
         self.run_snap(until="2026-12-16")
         before = (self.out / "2026-12-15-pc.json").stat().st_mtime_ns
@@ -165,9 +179,20 @@ class PublishTests(unittest.TestCase):
         (self.out / "2026-12-29-pc.json").write_text(snap_text())
         (self.out / "notes.json").write_text('{"text": "a private message"}')
         (self.out / "2026-12-30-pc.json").write_text('{"text": "a private message"}')
+        (self.out / "2026-12-31-pc.json").write_text(snap_text(text="a private message"))
         self.assertEqual(su.publish(self.out, "o/m"), 0)
         self.assertEqual(sorted(f for f in self.remote_files() if f.endswith(".json")),
                          ["2026-12-01-pc.json", "2026-12-15-pc.json", "2026-12-29-pc.json"])
+
+    def test_failed_commit_leaves_nothing_staged(self):
+        self._as_clone(self.out)
+        hook = self.out / ".git" / "hooks" / "pre-commit"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        self.assertEqual(su.publish(self.out, "o/m"), 1)
+        hook.unlink()
+        self.assertEqual(su.publish(self.out, "o/m"), 0)
+        self.assertIn("2026-12-01-pc.json", self.remote_files())
 
     def test_clash_on_first_clone_keeps_every_local_file(self):
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.tmp / "s2")], check=True, capture_output=True)
