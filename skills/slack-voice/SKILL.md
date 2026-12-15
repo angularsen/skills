@@ -34,7 +34,7 @@ Example output:
 _🤖 Sendt av Claude Opus 5.5 for Andreas · T3 Code · «Kanseller med gebyr»_
 ```
 
-- The session name is the T3 Code thread title when the session runs in T3 Code, else the provider's own session name. It is read at call time, so a renamed thread shows the new name.
+- The session name is the T3 Code thread title when the session runs in T3 Code, else the provider's own session name. It is read at call time, so a renamed thread shows the new name. Titles often come from the first prompt: check it before posting, and when it holds anything the channel's readers should not see (customer or personal data, credentials, internal-only detail), set `AGENT_SESSION_NAME` to a short neutral description of the work.
 - Italics is the quietest formatting the Slack markdown API offers. When posting through the Web API with Block Kit, put the same text in a `context` block instead, which renders small and grey.
 - Never type the footer by hand or reuse an old one. If the script fails, fix the cause or set `AGENT_MODEL_LABEL`, `AGENT_HARNESS_LABEL`, `AGENT_SESSION_NAME` or `SLACK_VOICE_OWNER`.
 - Set `SLACK_VOICE_OWNER` to the user's first name when the script cannot find it (it reads `git config user.name` otherwise).
