@@ -1,0 +1,13 @@
+{
+  "id": "simple-01-adjacent-edits",
+  "tier": "simple",
+  "pattern": "Both sides edit neighbouring lines of one function and append tests at the same spot",
+  "task": "This repository is in the middle of `git merge feature` into `main` that stopped with conflicts.",
+  "checklist": [
+    "Keeps main's guard that rejects a non-positive weight with ValueError",
+    "Keeps main's new base price of 59",
+    "Keeps feature's new per-kg rate of 10",
+    "Keeps feature's rounding of the result to two decimals",
+    "Keeps the tests added on both sides"
+  ]
+}

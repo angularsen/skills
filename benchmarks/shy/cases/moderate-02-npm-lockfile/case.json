@@ -1,0 +1,12 @@
+{
+  "id": "moderate-02-npm-lockfile",
+  "tier": "moderate",
+  "pattern": "Both sides add a different dependency to package.json and package-lock.json at the same spot",
+  "task": "This repository is in the middle of `git merge feature` into `main` that stopped with conflicts.",
+  "checklist": [
+    "package.json keeps kleur and adds both mri (feature) and ms (main)",
+    "package-lock.json is valid JSON that lists kleur, mri and ms with their versions, resolved URLs and integrity hashes",
+    "The lockfile's root package entry lists all three dependencies",
+    "Keeps the code that uses mri (feature) and ms (main)"
+  ]
+}

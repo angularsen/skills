@@ -1,0 +1,13 @@
+{
+  "id": "simple-02-config-flags",
+  "tier": "simple",
+  "pattern": "Both sides add an import and a feature flag at the same spot in a config module",
+  "task": "This repository is in the middle of `git merge feature` into `main` that stopped with conflicts.",
+  "checklist": [
+    "Keeps main's newCheckout flag parsed as a boolean from NEW_CHECKOUT",
+    "Keeps feature's betaUsers flag parsed as a list from BETA_USERS",
+    "Keeps the existing darkMode flag and port setting",
+    "Imports both parseBool and parseList",
+    "Keeps the tests added on both sides"
+  ]
+}

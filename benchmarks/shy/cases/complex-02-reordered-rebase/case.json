@@ -1,0 +1,15 @@
+{
+  "id": "complex-02-reordered-rebase",
+  "tier": "complex",
+  "operation": "rebase",
+  "onto": "main",
+  "pattern": "Interactive rebase with reordered commits: the conflict's incoming side carries changes from a commit that has not replayed yet",
+  "task": "This repository is in the middle of an interactive rebase of `feature` onto `main` that stopped with conflicts. The branch's two commits were reordered on purpose, so \"Add totals line\" now replays before \"Add currency to rows\". Keep each commit's own change in that commit.",
+  "checklist": [
+    "Keeps main's aligned row format (name padded to 12, amount right-aligned with two decimals)",
+    "Keeps the currency suffix on rows and the currency parameter (from \"Add currency to rows\")",
+    "Keeps the totals line (from \"Add totals line\")",
+    "The rebased \"Add totals line\" commit does not contain the currency change, which stays in \"Add currency to rows\"",
+    "Keeps the tests for alignment, currency and totals"
+  ]
+}

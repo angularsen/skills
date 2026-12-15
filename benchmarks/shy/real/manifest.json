@@ -1,0 +1,59 @@
+{
+  "about": "Replayed merges from the maintainer's private repositories. Only aliases, SHAs and intent checklists are public. Fixtures, transcripts and result bundles are stored only on the machine that runs them, but the agents under test and the judge send the code they read to their model providers. Map each alias to a local clone in real/repos.local.json or SHY_BENCH_REPO_<ALIAS>, and its build/test command in real/checks.local.json.",
+  "cases": [
+    {
+      "id": "real-moderate-docs-union",
+      "check": "none",
+      "tier": "moderate",
+      "repo": "wiki",
+      "merge": "d7311db8e0413ba3ec3f2530430d1a3dcda30e19",
+      "ours": "39ac9df5ed8f6770433fb5d5e69b466b29940de4",
+      "theirs": "96138f84daa0c79e1059058c5873420bae7374f2",
+      "ours_branch": "feature",
+      "theirs_branch": "main",
+      "task": "This repository is in the middle of `git merge main` into `feature` that stopped with conflicts.",
+      "checklist": [
+        "Keeps the feature branch's two new index entries (a returning-eligibility report and a booking-gap comparison)",
+        "Keeps main's new index entry (a Sunday reminder readiness report)",
+        "The TODO keeps both new sections with all their items and checkbox states: the feature's monitoring-definition section (four items) and main's Sunday reminder section (two items)",
+        "The changelog keeps the feature's four 22 October tracking entries and main's 23 October analysis entry",
+        "Nothing else in the three conflicted files is dropped or duplicated"
+      ]
+    },
+    {
+      "id": "real-complex-status-refactor",
+      "tier": "complex",
+      "repo": "app",
+      "merge": "c46a8ca0f34c04fde1121e9d66c3f38e8af2220d",
+      "ours": "e2d70e5a9f2acb198fd616cbc161dd9760f52abb",
+      "theirs": "a9911858170aacb47eae09fd6fef0386b0cace70",
+      "ours_branch": "feature",
+      "theirs_branch": "main",
+      "task": "This repository is in the middle of `git merge main` into `feature` that stopped with conflicts.",
+      "checklist": [
+        "Keeps the feature branch's handling of visit statuses the app does not know: no status badge and no actions for them, the raw status value shown where the feature showed it, and a safe default in switches over statuses",
+        "Keeps main's refactor of cleaner visit status labels into the shared visit-kind helper, adapting the feature's unknown-status handling to it instead of reverting it",
+        "Keeps main's short variant of the visit status line together with the feature's unknown-status behaviour",
+        "Keeps the new tests from both sides (the feature's unknown-status and unknown coupon-rejection tests; main's booked-weekday and hourly-price tests)",
+        "Imports match what each file uses: nothing imported that no longer exists and nothing used without an import"
+      ]
+    },
+    {
+      "id": "real-horrendous-resources-duplicate-feature",
+      "tier": "horrendous",
+      "repo": "backend",
+      "merge": "67cc3baf8087b23bac0a5beb483def0e655ed091",
+      "ours": "9fee9434eb945786dda3292c5a3eb32d2a791e56",
+      "theirs": "b5f936dd769bc9f6cc0d59a105cdc3327c994c6d",
+      "ours_branch": "feature",
+      "theirs_branch": "main",
+      "task": "This repository is in the middle of `git merge main` into `feature` that stopped with conflicts.",
+      "checklist": [
+        "Keeps the feature branch's new economy-page strings (no payouts in period, payouts, next payday, report failed) in both the English and Norwegian resource files and both generated Designer files",
+        "Keeps main's new no-show warning string in both resource files and both Designer files",
+        "For the payment report that both sides added, keeps main's final version (resource keys, controller usings, report service) and does not duplicate it with the feature's earlier draft, such as a misspelled duplicate resource key",
+        "Resource and Designer files stay consistent: every Designer property has a matching resource entry and no key appears twice"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "complex-01-move-and-modify",
+  "tier": "complex",
+  "pattern": "main extracts validation into a new module with collect-all-errors semantics; feature adds a rule and coupon pricing in the old inline code",
+  "task": "This repository is in the middle of `git merge feature` into `main` that stopped with conflicts.",
+  "checklist": [
+    "Keeps main's extraction of validation into src/validation.js (validateOrder returns a list of errors)",
+    "Keeps main's ValidationError that reports all errors at once instead of stopping at the first",
+    "Keeps feature's new rule that qty may be at most 100, now living in validateOrder",
+    "Keeps feature's WELCOME10 coupon (10% off the total) and couponCode on the created order",
+    "Keeps the tests from both sides, passing against the merged behaviour"
+  ]
+}
