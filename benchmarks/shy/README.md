@@ -1,6 +1,6 @@
 # Shy benchmark
 
-A harness that measures whether the [`shy`](../../skills/shy) skill makes agents better at resolving merge and rebase conflicts than a plain "resolve the conflicts" prompt, with headless agent runs on conflicts whose correct resolution is known.
+A harness that measures whether the [`shy`](../../archive/shy) skill makes agents better at resolving merge and rebase conflicts than a plain "resolve the conflicts" prompt, with headless agent runs on conflicts whose correct resolution is known.
 
 **First pass (96 runs): archive `shy`.** Every run was correct and the blind judge found no lost intent, with or without the skill; on the hard tiers shy only made runs 32% slower. Details in [REPORT.md](REPORT.md), aggregates in [results/first-pass.json](results/first-pass.json).
 
@@ -9,7 +9,7 @@ A harness that measures whether the [`shy`](../../skills/shy) skill makes agents
 One run = one case × one arm × one model × one repeat.
 
 1. **Set up** the case in a fresh temp folder outside this repo, leaving a repository stopped mid-merge (or mid-rebase) with conflicts.
-2. **Run the agent** headless in that repository with the task prompt. Both arms get the same prompt; the `shy` arm adds one paragraph pointing at a private copy of `skills/shy` and asking the agent to read its `SKILL.md` and follow it.
+2. **Run the agent** headless in that repository with the task prompt. Both arms get the same prompt; the `shy` arm adds one paragraph pointing at a private copy of `archive/shy` and asking the agent to read its `SKILL.md` and follow it.
    - Claude: `claude -p --model claude-opus-5-5 --effort high --disable-slash-commands`, so neither arm sees installed skills.
    - Codex: `codex exec --model gpt-6.3-astra -c model_reasoning_effort="high"` with an empty `HOME`, so neither arm sees skills in `~/.agents/skills` (Codex's bundled and plugin skills stay, equally for both arms).
    - Both run with approvals and sandbox bypassed inside the throwaway repository.

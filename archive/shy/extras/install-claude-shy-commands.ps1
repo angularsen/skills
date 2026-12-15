@@ -10,8 +10,8 @@ $ErrorActionPreference = "Stop"
 function Show-Usage {
     @"
 Usage:
-  .\scripts\install-claude-shy-commands.ps1 -Project X:\path\to\project
-  .\scripts\install-claude-shy-commands.ps1 -User
+  .\archive\shy\extras\install-claude-shy-commands.ps1 -Project X:\path\to\project
+  .\archive\shy\extras\install-claude-shy-commands.ps1 -User
 
 Options:
   -Project DIR  Install Claude Code /shy:* commands into a project
@@ -33,8 +33,7 @@ if (-not $userMode -and -not $projectMode) {
 }
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RepoDir = Split-Path -Parent $ScriptDir
-$CommandSrc = Join-Path $RepoDir "extras\claude-commands\shy"
+$CommandSrc = Join-Path $ScriptDir "claude-commands"
 
 if (-not (Test-Path $CommandSrc)) {
     throw "Cannot find Claude command templates at $CommandSrc"

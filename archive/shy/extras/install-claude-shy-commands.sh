@@ -4,8 +4,8 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  bash scripts/install-claude-shy-commands.sh --project <project-dir>
-  bash scripts/install-claude-shy-commands.sh --user
+  bash archive/shy/extras/install-claude-shy-commands.sh --project <project-dir>
+  bash archive/shy/extras/install-claude-shy-commands.sh --user
 
 Options:
   --project DIR  Install Claude Code /shy:* commands into a project
@@ -15,8 +15,8 @@ EOF
 }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-COMMAND_SRC="$REPO_DIR/extras/claude-commands/shy"
+
+COMMAND_SRC="$SCRIPT_DIR/claude-commands"
 MODE=""
 PROJECT_DIR=""
 

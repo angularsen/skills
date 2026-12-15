@@ -2,7 +2,7 @@
 # Override per machine with ~/.config/agent-skills/reviewers.yaml (same shape; replaces this file).
 #
 # rank: 1 = best overall reviewer; pick the highest-ranked available model from another provider.
-# tags: security, reasoning, ui-ux, 2d-3d, fast, large-diff (conflicts: pending the shy benchmark).
+# tags: security, reasoning, ui-ux, 2d-3d, fast, large-diff.
 # efforts: default for ordinary changes, deep for large or risky ones and for council seats.
 #
 # Refresh: ask an agent to research current benchmarks and sentiment and propose a diff to this file;
