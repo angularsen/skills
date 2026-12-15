@@ -26,7 +26,8 @@ $TaskName = 'skills-bootstrap-update'
 function Resolve-Python {
   foreach ($c in @(@('py', '-3'), @('python3'), @('python'))) {
     if (-not (Get-Command $c[0] -ErrorAction SilentlyContinue)) { continue }
-    $exe = & $c[0] @($c | Select-Object -Skip 1) -c 'import sys; print(sys.executable)' 2>$null
+    # Probe failures (the Store alias stub exits non-zero) must not stop the script.
+    try { $exe = & $c[0] @($c | Select-Object -Skip 1) -c 'import sys; assert sys.version_info >= (3, 9); print(sys.executable)' 2>$null } catch { continue }
     if ($LASTEXITCODE -eq 0 -and $exe) { return ($exe | Select-Object -Last 1).Trim() }
   }
   throw 'Missing: a working Python 3 (py, python3 or python)'
@@ -86,15 +87,12 @@ switch ($Action) {
       Get-ChildItem $trash -Directory | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) } | Remove-Item -Recurse -Force
     }
     Test-Tools; Update-Clone; Install-Skills; Remove-Archived; Install-Instructions
-    # Every two weeks: count skill usage (counts only) into ~/.agents/metrics, pushed when that is a clone
-    # of the private metrics repo (override with SKILLS_METRICS_REPO); skipped quietly without access.
-    $metrics = Join-Path $HOME '.agents\metrics'
-    if (-not (Test-Path $metrics)) {
-      $repo = if ($env:SKILLS_METRICS_REPO) { $env:SKILLS_METRICS_REPO } else { 'angularsen/agent-metrics' }
-      git clone -q "https://github.com/$repo" $metrics 2>$null
-    }
-    & $Python (Join-Path $Root 'skills\skill-usage\scripts\skill-usage.py') --if-due 14 --publish
-    if ($LASTEXITCODE -ne 0) { Write-Warning 'skill usage snapshot failed' }
+    # Every two weeks: count skill usage (counts only) into ~/.agents/metrics and push it to the private
+    # metrics repo (see skill-usage.py). A failure here never fails the update.
+    try {
+      & $Python (Join-Path $Root 'skills\skill-usage\scripts\skill-usage.py') --if-due 14 --publish
+      if ($LASTEXITCODE -ne 0) { Write-Warning 'skill usage snapshot failed' }
+    } catch { Write-Warning "skill usage snapshot failed: $_" }
   }
   'unschedule' { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue; Write-Host 'Weekly update removed' }
   'status' {

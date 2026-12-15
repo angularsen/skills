@@ -135,11 +135,10 @@ PY
   esac
 }
 
-# Every two weeks: count skill usage (counts only) into ~/.agents/metrics, pushed when that is a clone.
+# Every two weeks: count skill usage (counts only) into ~/.agents/metrics and push it to the private metrics
+# repo (see skill-usage.py). A failure here never fails the update.
 usage_snapshot() {
   say "Skill usage"
-  # The private metrics repo (override with SKILLS_METRICS_REPO); skipped quietly without access.
-  [ -d "$HOME/.agents/metrics" ] || git clone -q "https://github.com/${SKILLS_METRICS_REPO:-angularsen/agent-metrics}" "$HOME/.agents/metrics" 2>/dev/null || true
   python3 "$ROOT/skills/skill-usage/scripts/skill-usage.py" --if-due 14 --publish || echo "skill usage snapshot failed" >&2
 }
 

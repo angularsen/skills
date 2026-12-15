@@ -4,28 +4,38 @@
 Writes counts only, never message text:
 
     skill-usage.py [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--out DIR] [--machine NAME]
-    skill-usage.py --if-due DAYS ...   # do nothing unless the newest snapshot is DAYS old
-    skill-usage.py --publish ...       # then commit and push DIR when it is a git clone with a remote
+    skill-usage.py --if-due DAYS ...   # skip the snapshot unless this machine's newest is DAYS old
+    skill-usage.py --publish ...       # then commit and push every unpublished snapshot
 
 Sources: Claude Code (CLAUDE_CONFIG_DIR or ~/.claude/projects) and Codex (CODEX_HOME or ~/.codex/sessions).
 T3 Code runs Claude Code and Codex, so its threads are counted through their transcripts.
---until is exclusive and defaults to tomorrow (today included). The snapshot goes to DIR/<last day>-<machine>.json
-(default DIR: ~/.agents/metrics). --since defaults to where this machine's newest snapshot ended, else 14 days back.
+
+Days are UTC. --until is exclusive and defaults to today, so a snapshot covers whole finished days; it is
+saved as DIR/<last day>-<machine>.json (DIR defaults to ~/.agents/metrics). --since defaults to where this
+machine's previous snapshot ended, else 14 days back.
+
+--publish only pushes to a private GitHub repo: SKILLS_METRICS_REPO (owner/name, default
+angularsen/agent-metrics), checked with gh. When DIR is not yet a clone, it clones the repo first (keeping
+what is already in DIR), so earlier snapshots from this machine set the window. It commits only snapshot files
+and fails closed: no gh, no access, a public repo, another remote or unexpected staged changes mean no push.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import itertools
 import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
-# Named categories of repeated user instructions. Counted per user message; keep patterns narrow.
+# Named categories of repeated user instructions, counted once per user message. Keep patterns narrow.
 PHRASES = {
     "ship_babysit": r"\bship (it|this|and)\b|\bbabysit",
     "merge_go": r"\b(just merge|go ahead and merge|merge it|merge when|full send)\b",
@@ -39,31 +49,37 @@ PHRASES = {
 }
 PHRASE_RE = {k: re.compile(v, re.I) for k, v in PHRASES.items()}
 
-SKILL_NAME = r"[a-z0-9][a-z0-9-]*(?::[a-z0-9-]+)?"
-SLASH_RE = re.compile(r"<command-name>/(" + SKILL_NAME + r")</command-name>")
+# Only names shaped like skill identifiers reach a snapshot, so no free text can become a key.
+VALID_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}(?::[a-z0-9][a-z0-9-]{0,63})?$")
+NAME = r"[a-z0-9][a-z0-9-]*(?::[a-z0-9-]+)?"
+SLASH_RE = re.compile(r"<command-name>/(" + NAME + r")</command-name>")
 DOLLAR_RE = re.compile(r"(?<![\w$])\$([a-z][a-z0-9-]{2,}(?::[a-z0-9-]+)?)\b")
-SKILL_MD_RE = re.compile(r"skills/(" + SKILL_NAME + r")/SKILL\.md")
+SKILL_MD_RE = re.compile(r"skills/+(" + NAME + r")/+SKILL\.md")
 # Wrappers the harnesses add around real user text.
 NOT_USER = ("<environment_context", "<user_instructions", "# AGENTS.md", "<system-reminder", "<local-command",
             "<task-notification", "<turn_aborted", "Caveat:", "This session is being continued")
+UTC = dt.timezone.utc
 
 
-def parse_ts(s: str | None) -> dt.datetime | None:
-    if not s:
+def parse_ts(s):
+    if not isinstance(s, str):
         return None
     try:
-        return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        t = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def iter_records(path: Path):
     with path.open("r", encoding="utf-8", errors="replace") as f:
         for line in f:
             try:
-                yield json.loads(line)
+                r = json.loads(line)
             except json.JSONDecodeError:
                 continue  # an active log can end mid-line
+            if isinstance(r, dict):
+                yield r
 
 
 class Tally:
@@ -75,11 +91,34 @@ class Tally:
         self.phrases: Counter = Counter()
         self.user_messages: Counter = Counter()
         self.session_count: Counter = Counter()
+        self.turn: Counter = Counter()  # per session: real user messages so far
+        self.seen_turn: set = set()
 
     def skill(self, name: str, how: str, session: str):
-        self.invocations[name] += 1
+        if not isinstance(name, str) or not VALID_NAME.match(name):
+            return
         self.by_source.setdefault(name, Counter())[how] += 1
         self.sessions.setdefault(name, set()).add(session)
+        key = (session, self.turn[session], name)  # a mention and the read it triggers count once
+        if key not in self.seen_turn:
+            self.seen_turn.add(key)
+            self.invocations[name] += 1
+
+    def user_message(self, texts: list[str], harness: str, session: str):
+        t = "\n".join(x.strip() for x in texts if isinstance(x, str)).strip()
+        real = bool(t) and not t.startswith(NOT_USER)
+        if real:
+            self.turn[session] += 1  # before recording this message's own signals
+            self.user_messages[harness] += 1
+        for m in SLASH_RE.finditer(t):
+            self.skill(m.group(1), "slash", session)
+        if not real:
+            return
+        for m in DOLLAR_RE.finditer(t):
+            self.skill(m.group(1), "dollar", session)
+        for k, rx in PHRASE_RE.items():
+            if rx.search(t):
+                self.phrases[k] += 1
 
     def real_skills(self) -> list[str]:
         """Names invoked through the Skill tool or a SKILL.md read, or installed. Drops built-in slash
@@ -88,31 +127,29 @@ class Tally:
                       if n in self.known or n.split(":")[-1] in self.known
                       or self.by_source[n].keys() & {"tool", "read"})
 
-    def user_text(self, text: str, harness: str, session: str):
-        t = text.strip()
-        if not t or t.startswith(NOT_USER):
-            for m in SLASH_RE.finditer(t):
-                self.skill(m.group(1), "slash", session)
-            return
-        self.user_messages[harness] += 1
-        for m in SLASH_RE.finditer(t):
-            self.skill(m.group(1), "slash", session)
-        for m in DOLLAR_RE.finditer(t):
-            self.skill(m.group(1), "dollar", session)
-        for k, rx in PHRASE_RE.items():
-            if rx.search(t):
-                self.phrases[k] += 1
+    def together(self, names: list[str]) -> dict[str, int]:
+        """Pairs of skills used in the same session, in at least two sessions."""
+        per_session: dict[str, set] = {}
+        for n in names:
+            for s in self.sessions[n]:
+                per_session.setdefault(s, set()).add(n)
+        pairs = Counter(p for used in per_session.values() for p in itertools.combinations(sorted(used), 2))
+        return {f"{a} + {b}": c for (a, b), c in sorted(pairs.items()) if c >= 2}
 
 
 def in_window(ts, since, until):
     return ts is not None and since <= ts < until
 
 
+def modified_since(path: Path, since) -> bool:
+    return dt.datetime.fromtimestamp(path.stat().st_mtime, UTC) >= since
+
+
 def scan_claude(root: Path, since, until, tally: Tally):
     if not root.is_dir():
         return
     for path in root.rglob("*.jsonl"):
-        if "subagents" in path.parts or dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc) < since:
+        if "subagents" in path.parts or not modified_since(path, since):
             continue
         session = f"claude:{path.stem}"
         seen = False
@@ -120,15 +157,15 @@ def scan_claude(root: Path, since, until, tally: Tally):
             if not in_window(parse_ts(r.get("timestamp")), since, until):
                 continue
             seen = True
-            msg = r.get("message") or {}
+            msg = r.get("message") if isinstance(r.get("message"), dict) else {}
             content = msg.get("content")
             if r.get("type") == "user" and not r.get("isMeta"):
                 if isinstance(content, str):
-                    tally.user_text(content, "claude", session)
+                    tally.user_message([content], "claude", session)
                 elif isinstance(content, list):
-                    for b in content:
-                        if isinstance(b, dict) and b.get("type") == "text":
-                            tally.user_text(b.get("text", ""), "claude", session)
+                    texts = [b.get("text") for b in content if isinstance(b, dict) and b.get("type") == "text"]
+                    if texts:
+                        tally.user_message(texts, "claude", session)
             elif r.get("type") == "assistant" and isinstance(content, list):
                 for b in content:
                     if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill":
@@ -143,7 +180,7 @@ def scan_codex(root: Path, since, until, tally: Tally):
     if not root.is_dir():
         return
     for path in root.rglob("rollout-*.jsonl"):
-        if dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc) < since:
+        if not modified_since(path, since):
             continue
         session = f"codex:{path.stem}"
         seen = False
@@ -151,16 +188,19 @@ def scan_codex(root: Path, since, until, tally: Tally):
             if not in_window(parse_ts(r.get("timestamp")), since, until):
                 continue
             seen = True
-            p = r.get("payload") or {}
+            p = r.get("payload") if isinstance(r.get("payload"), dict) else {}
             if r.get("type") != "response_item":
                 continue
             if p.get("type") == "message" and p.get("role") == "user":
-                for c in p.get("content") or []:
-                    if isinstance(c, dict) and c.get("type") == "input_text":
-                        tally.user_text(c.get("text", ""), "codex", session)
+                texts = [c.get("text") for c in p.get("content") or []
+                         if isinstance(c, dict) and c.get("type") == "input_text"]
+                if texts:
+                    tally.user_message(texts, "codex", session)
             elif p.get("type") in ("function_call", "custom_tool_call"):
                 args = p.get("arguments") or p.get("input") or ""
-                for name in set(SKILL_MD_RE.findall(args if isinstance(args, str) else json.dumps(args))):
+                text = args if isinstance(args, str) else json.dumps(args)
+                text = text.replace("\\\\", "/").replace("\\", "/")  # Windows paths, JSON-escaped or not
+                for name in set(SKILL_MD_RE.findall(text)):
                     tally.skill(name, "read", session)
         if seen:
             tally.session_count["codex"] += 1
@@ -174,16 +214,185 @@ def installed_skills() -> set[str]:
     return names
 
 
-def newest_snapshot(out: Path, machine: str, before: dt.date | None = None):
-    best = None
-    for p in out.glob(f"*-{machine}.json"):
+SNAPSHOT_FILE = re.compile(r"^\d{4}-\d{2}-\d{2}-[A-Za-z0-9-]+\.json$")
+SNAPSHOT_KEYS = {"schema", "machine", "since", "until", "sessions", "user_messages", "skills", "phrases"}
+
+
+def is_snapshot(path: Path) -> bool:
+    """A file this script wrote: the right name and the snapshot's own keys, nothing that could hold text."""
+    if not SNAPSHOT_FILE.match(path.name):
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and SNAPSHOT_KEYS <= data.keys() and all(VALID_NAME.match(k) for k in data["skills"])
+
+
+def snapshots(out: Path, machine: str) -> list[tuple[dt.date, Path]]:
+    found = []
+    for p in out.glob("*.json"):
+        stem = p.stem
+        if len(stem) < 12 or stem[10] != "-" or stem[11:] != machine:
+            continue
         try:
-            d = dt.date.fromisoformat(p.name[:10])
+            found.append((dt.date.fromisoformat(stem[:10]), p))
         except ValueError:
             continue
-        if (before is None or d < before) and (best is None or d > best[0]):
-            best = (d, p)
-    return best
+    return sorted(found)
+
+
+def write_atomic(path: Path, text: str):
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def snapshot(a, out: Path) -> int:
+    today = dt.datetime.now(UTC).date()
+    until_d = dt.date.fromisoformat(a.until) if a.until else today
+    last_day = until_d - dt.timedelta(days=1)
+    mine = snapshots(out, a.machine)
+    if a.if_due is not None and mine and (last_day - mine[-1][0]).days < a.if_due:
+        print(f"not due: last snapshot {mine[-1][1]}")
+        return 0
+    earlier = [s for s in mine if s[0] < last_day]
+    if a.since:
+        since_d = dt.date.fromisoformat(a.since)
+    elif earlier:
+        since_d = dt.date.fromisoformat(json.loads(earlier[-1][1].read_text(encoding="utf-8"))["until"])
+    else:
+        since_d = until_d - dt.timedelta(days=14)
+    if since_d >= until_d:
+        print(f"empty window {since_d}..{until_d}; nothing to do")
+        return 0
+    since = dt.datetime.combine(since_d, dt.time(), UTC)
+    until = dt.datetime.combine(until_d, dt.time(), UTC)
+
+    known = installed_skills()
+    tally = Tally(known)
+    claude_home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude")).expanduser()
+    codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")).expanduser()
+    scan_claude(claude_home / "projects", since, until, tally)
+    scan_codex(codex_home / "sessions", since, until, tally)
+
+    names = tally.real_skills()
+    snap = {
+        "schema": 1,
+        "machine": a.machine,
+        "since": since_d.isoformat(),
+        "until": until_d.isoformat(),
+        "timezone": "UTC",
+        "sessions": dict(tally.session_count),
+        "user_messages": dict(tally.user_messages),
+        "skills": {n: {"invocations": tally.invocations[n], "sessions": len(tally.sessions[n]),
+                       "by": dict(tally.by_source[n])} for n in names},
+        "used_together": tally.together(names),
+        "unused_installed": sorted(s for s in known if s not in tally.invocations),
+        "phrases": dict(sorted(tally.phrases.items())),
+        "phrase_patterns": PHRASES,
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"{last_day.isoformat()}-{a.machine}.json"
+    write_atomic(path, json.dumps(snap, indent=2) + "\n")
+    print(path)
+    return 0
+
+
+def git(repo: Path, *args, check=False):
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"git {args[0]}: {(r.stderr or r.stdout).strip()}")
+    return r
+
+
+def private_repo(repo: str) -> bool:
+    if not shutil.which("gh"):
+        print("not published: gh is required to confirm the metrics repo is private", file=sys.stderr)
+        return False
+    r = subprocess.run(["gh", "repo", "view", repo, "--json", "visibility", "--jq", ".visibility"],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or r.stdout.strip() != "PRIVATE":
+        print(f"not published: {repo} is not a private repo you can access", file=sys.stderr)
+        return False
+    return True
+
+
+def ensure_clone(out: Path, repo: str) -> bool:
+    """Make `out` the clone of `repo` (its own root, origin = repo), keeping snapshots already there."""
+    url_re = re.compile(r"^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)" + re.escape(repo)
+                        + r"(\.git)?/?$", re.I)
+    if (out / ".git").exists():
+        top = git(out, "rev-parse", "--show-toplevel").stdout.strip()
+        urls = [git(out, "remote", "get-url", *flag, "origin").stdout.strip() for flag in ([], ["--push"])]
+        if not top or Path(top).resolve() != out.resolve() or not all(url_re.match(u) for u in urls):
+            print(f"not published: {out} is not a clone of {repo}", file=sys.stderr)
+            return False
+        return True
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix=".metrics-clone-", dir=out.parent))
+    try:
+        r = subprocess.run(["git", "clone", "-q", f"https://github.com/{repo}", str(tmp / "repo")],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            print(f"not published: could not clone {repo}", file=sys.stderr)
+            return False
+        local = list(out.iterdir()) if out.exists() else []
+        clash = [f.name for f in local if (tmp / "repo" / f.name).exists()]
+        if clash:
+            print(f"not published: {', '.join(clash)} exist in both {out} and the repo", file=sys.stderr)
+            return False
+        for f in local:  # copy first; the originals stay until the clone is in place
+            (shutil.copytree if f.is_dir() else shutil.copy2)(str(f), str(tmp / "repo" / f.name))
+        if out.exists():
+            out.rename(tmp / "before")
+        (tmp / "repo").rename(out)
+        return True
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def prepare(out: Path, repo: str) -> bool:
+    """Verified clone, up to date, so this machine's earlier snapshots set the window."""
+    if not private_repo(repo) or not ensure_clone(out, repo):
+        return False
+    if git(out, "pull", "-q", "--rebase", "origin").returncode != 0:
+        git(out, "rebase", "--abort")
+        print("could not update the clone; using the local snapshots", file=sys.stderr)
+    return True
+
+
+def publish(out: Path, repo: str) -> int:
+    try:
+        if any((out / git(out, "rev-parse", "--git-path", s).stdout.strip()).exists()
+               for s in ("rebase-merge", "rebase-apply")):
+            raise RuntimeError("a rebase is in progress in the clone; finish or abort it")
+        if git(out, "symbolic-ref", "-q", "HEAD").returncode != 0:
+            raise RuntimeError("HEAD is detached; check out the default branch")
+        if git(out, "diff", "--cached", "--quiet").returncode != 0:
+            raise RuntimeError("the clone has staged changes this script did not make")
+        pending = sorted(p.name for p in out.glob("*.json") if is_snapshot(p))
+        if pending:
+            git(out, "add", "--", *pending, check=True)
+        new = git(out, "diff", "--cached", "--name-only").stdout.split()
+        if new:
+            git(out, "commit", "-q", "-m", "snapshot: " + ", ".join(new), "--", *new, check=True)
+        for attempt in range(3):
+            if git(out, "pull", "-q", "--rebase", "origin").returncode != 0:
+                git(out, "rebase", "--abort")
+                raise RuntimeError("pull --rebase failed; local commits kept for the next run")
+            if git(out, "push", "-q", "origin", "HEAD").returncode == 0:
+                print(f"published to {repo}")
+                return 0
+        raise RuntimeError("push rejected three times; local commits kept for the next run")
+    except RuntimeError as e:
+        print(f"publish failed: {e}", file=sys.stderr)
+        return 1
 
 
 def main() -> int:
@@ -195,73 +404,16 @@ def main() -> int:
     ap.add_argument("--if-due", type=int, metavar="DAYS")
     ap.add_argument("--publish", action="store_true")
     a = ap.parse_args()
-
     out = Path(a.out).expanduser()
-    until_d = dt.date.fromisoformat(a.until) if a.until else dt.date.today() + dt.timedelta(days=1)
-    last_day = until_d - dt.timedelta(days=1)
-    prev = newest_snapshot(out, a.machine, last_day)
-    if a.if_due is not None and prev and (last_day - prev[0]).days < a.if_due:
-        print(f"not due: last snapshot {prev[1]}")
-        return 0
-    if a.since:
-        since_d = dt.date.fromisoformat(a.since)
-    elif prev:
-        since_d = dt.date.fromisoformat(json.loads(prev[1].read_text(encoding="utf-8"))["until"])
-    else:
-        since_d = until_d - dt.timedelta(days=14)
-    utc = dt.timezone.utc
-    since = dt.datetime.combine(since_d, dt.time(), utc)
-    until = dt.datetime.combine(until_d, dt.time(), utc)
-
-    known = installed_skills()
-    tally = Tally(known)
-    claude_home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude")).expanduser()
-    codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")).expanduser()
-    scan_claude(claude_home / "projects", since, until, tally)
-    scan_codex(codex_home / "sessions", since, until, tally)
-
-    snap = {
-        "schema": 1,
-        "machine": a.machine,
-        "since": since_d.isoformat(),
-        "until": until_d.isoformat(),
-        "sessions": dict(tally.session_count),
-        "user_messages": dict(tally.user_messages),
-        "skills": {
-            name: {"invocations": n, "sessions": len(tally.sessions[name]), "by": dict(tally.by_source[name])}
-            for name in tally.real_skills()
-            for n in [tally.invocations[name]]
-        },
-        "unused_installed": sorted(s for s in known if s not in tally.invocations),
-        "phrases": dict(sorted(tally.phrases.items())),
-        "phrase_patterns": PHRASES,
-    }
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{last_day.isoformat()}-{a.machine}.json"
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(snap, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
-    print(path)
-    if a.publish:
-        return publish(out, path)
-    return 0
-
-
-def publish(repo: Path, path: Path) -> int:
-    def git(*args):
-        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
-    if git("rev-parse", "--is-inside-work-tree").returncode != 0 or not git("remote").stdout.strip():
-        print(f"not published: {repo} is not a git clone with a remote", file=sys.stderr)
-        return 0
-    steps = [("pull", "--rebase", "--quiet"), ("add", "--", path.name),
-             ("commit", "--quiet", "-m", f"snapshot: {path.stem}"), ("push", "--quiet")]
-    for step in steps:
-        r = git(*step)
-        if r.returncode != 0 and not (step[0] == "commit" and "nothing to commit" in r.stdout):
-            print(f"publish failed at git {step[0]}: {r.stderr.strip() or r.stdout.strip()}", file=sys.stderr)
-            return 1
-    print(f"published to {git('remote', 'get-url', 'origin').stdout.strip()}")
-    return 0
+    repo = os.environ.get("SKILLS_METRICS_REPO", "angularsen/agent-metrics")
+    ready = a.publish and prepare(out, repo)
+    rc = snapshot(a, out)
+    # Publish even when no snapshot was due, so one that failed to publish earlier goes out now.
+    if ready:
+        rc = publish(out, repo) or rc
+    elif a.publish:
+        rc = 1
+    return rc
 
 
 if __name__ == "__main__":
