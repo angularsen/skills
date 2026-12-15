@@ -5,8 +5,10 @@ Usage: scripts/global-instructions.py [install|uninstall|status]
 
 The content goes between a start and an end marker line in ~/.claude/CLAUDE.md and
 ~/.codex/AGENTS.md (CLAUDE_CONFIG_DIR and CODEX_HOME are honoured). Only the lines from
-the start marker through the end marker are replaced; every other byte of the file stays
-as it was, so machine-specific notes and blocks written by other tools live alongside it.
+the start marker through the end marker are replaced (plus, on uninstall, the blank line
+install put after a block at the top of the file); the rest of the file stays as it was, so
+machine-specific notes and blocks written by other tools live alongside it. Marker lines in
+fenced code are ignored; indented code blocks are not recognised.
 A file with a missing, repeated or out-of-order marker is left untouched and reported.
 Writes are atomic. Rerun after changing global/AGENTS.md; bootstrap does this on update.
 """

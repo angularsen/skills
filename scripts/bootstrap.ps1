@@ -71,12 +71,12 @@ switch ($Action) {
     if (-not $NoSchedule) { Register-Update }
   }
   'update' {
-    Test-Tools; Update-Clone; Install-Skills; Remove-Archived; Install-Instructions
-    # Prune wrap-up recovery saves older than 7 days.
+    # Prune wrap-up recovery saves older than 7 days first, so a failed update never blocks expiry.
     $trash = Join-Path $HOME '.agents\wrap-up-trash'
     if (Test-Path $trash) {
       Get-ChildItem $trash -Directory | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) } | Remove-Item -Recurse -Force
     }
+    Test-Tools; Update-Clone; Install-Skills; Remove-Archived; Install-Instructions
   }
   'unschedule' { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue; Write-Host 'Weekly update removed' }
   'status' {

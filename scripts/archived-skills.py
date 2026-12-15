@@ -41,11 +41,11 @@ def main():
         name for name in os.listdir(archive) if os.path.isfile(os.path.join(archive, name, "SKILL.md"))
     ) if os.path.isdir(archive) else []
     lock = lock_path()
-    if not os.path.exists(lock):
-        return
     try:
         with open(lock, encoding="utf-8") as fh:
             installed = json.load(fh).get("skills", {})
+    except FileNotFoundError:
+        return
     except (OSError, ValueError) as err:
         sys.exit("archived-skills: cannot read %s: %s" % (lock, err))
     for name in archived:

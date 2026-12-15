@@ -128,7 +128,7 @@ PY
       cmd=$(printf 'PATH=%q /bin/bash %q update >> %q 2>&1' "$PATH" "$SELF" "$LOG_LINUX")
       line="0 9 * * 1 ${cmd//%/\\%} # $LABEL"
       local current; current=$(read_crontab)
-      { printf '%s\n' "$current" | grep -v -e "# $LABEL" -e '^$' || true; echo "$line"; } | crontab -
+      { printf '%s\n' "$current" | grep -v -F -x -e "" | grep -v -E " # ${LABEL//./\\.}\$" || true; echo "$line"; } | crontab -
       echo "Mondays 09:00, log $LOG_LINUX"
       ;;
     *) echo "Use scripts/bootstrap.ps1 on Windows" >&2 ;;
@@ -138,7 +138,7 @@ PY
 unschedule() {
   case "$(uname -s)" in
     Darwin) launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true; rm -f "$PLIST" ;;
-    Linux) local current; current=$(read_crontab); { printf '%s\n' "$current" | grep -v -e "# $LABEL" -e '^$' || true; } | crontab - ;;
+    Linux) local current; current=$(read_crontab); { printf '%s\n' "$current" | grep -v -F -x -e "" | grep -v -E " # ${LABEL//./\\.}\$" || true; } | crontab - ;;
   esac
   echo "Weekly update removed"
 }
@@ -153,7 +153,7 @@ case "$ACTION" in
     [ "$SCHEDULE" = 0 ] || schedule
     ;;
   update)
-    check_tools; pull_clone; install_skills; remove_archived; install_instructions; prune_recovery ;;
+    prune_recovery; check_tools; pull_clone; install_skills; remove_archived; install_instructions ;;
   unschedule) unschedule ;;
   status)
     npx --yes skills list --global 2>/dev/null || true

@@ -9,6 +9,7 @@
 # Prints the save directory, or nothing when there was nothing to save. Exits non-zero
 # if any part of the save failed; then nothing may be discarded.
 # Ignored files are not saved: they are build output, caches or local secrets.
+# Exits 3 without saving when a submodule has uncommitted or unpushed work.
 set -euo pipefail
 
 trash=${WRAP_UP_TRASH:-$HOME/.agents/wrap-up-trash}
@@ -30,6 +31,13 @@ label=$(printf %s "$label" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-60)
 
 cd "$checkout"
 git rev-parse --is-inside-work-tree >/dev/null
+
+# Submodule edits are not in the parent's patches; refuse rather than let a removal lose them.
+dirty_subs=$(git submodule foreach --quiet --recursive 'if [ -n "$(git status --porcelain)" ] || [ -n "$(git rev-list -n1 HEAD --not --remotes)" ]; then echo "$displaypath"; fi')
+if [ -n "$dirty_subs" ]; then
+  echo "save-recovery: submodules with unsaved work, keep this checkout: $dirty_subs" >&2
+  exit 3
+fi
 
 mkdir -p "$trash"
 dest=$(mktemp -d "$trash/$(date +%Y%m%d-%H%M%S)-$label.XXXXXX")
