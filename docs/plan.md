@@ -69,9 +69,9 @@ From about 1,940 of my messages to agents (mid-November to 9 December 2026), T3 
 |---|---|---|---|
 | A | skills | `wrap-up`, `agent-footer`, global instructions + bootstrap, archive (`retro`), candidates, this plan | merged (#7) |
 | B | skills | `review`, `council`, `reviewers.yaml`, babysit split and hardening, `sync-pr`, `ship`, `pr` fallback, visual proof; archive `squash-branch` | merged (#8) |
-| C | skills | `skill-usage`, private metrics repo, baseline, two-week schedule | in progress |
+| C | skills | `skill-usage`, private metrics repo, baseline, two-week schedule | merged (#9) |
 | D | wiki | setup script, `pr` rules, company rules, teammate install note | pushed to wiki main |
 | F | skills | `shy` benchmark | after A |
-| E | work repos | monorepo cleanup and `ship-conventions`, admin and app setup | after D and F |
+| E | work repos | monorepo cleanup and `ship-conventions`, admin and app setup | core merged; admin, app in review; `shy` after F |
 
 `agent-cleanup` stays until the first usage snapshot decides whether it is archived or folded into `disk-cleanup`.

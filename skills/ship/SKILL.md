@@ -30,6 +30,9 @@ Decide everything else yourself and record the decision in the PR description. A
 
 ## Steps
 
+When the repository has a `ship-conventions` skill (or its guidance names one), read it first: its branch naming, check gate, merge command and multi-commit rules replace the defaults below.
+
+
 1. **Commit.** Use the repository's `commit` skill or convention; otherwise end the message with the `agent-footer` skill's footer.
 2. **Prove it.** Run the checks that cover the change and keep the output. For any UI or UX change, capture visual proof per [references/visual-proof.md](references/visual-proof.md), and capture it again for screens that later fixes change.
 3. **Review.** Run the `review` skill on the change before opening the PR, so reviewers and bots see a reviewed version. Babysitting continues this review (same session, ledger and round budget); it does not start a new one.

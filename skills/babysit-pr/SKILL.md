@@ -13,7 +13,7 @@ The author coordinates and makes every change. Independent review comes from the
 
 ## Start
 
-1. Read user instructions and repository guidance from the PR head checkout. A babysit request covers PR comments and replies, scoped fixes, commits and pushes, CI reruns, syncing with the base (`sync-pr`) and the final squash merge. It does not cover bypassing required approvals or branch policies, rewriting others' commits, unrelated changes, deploying, or messaging outside the PRs. Babysitting that the model started on its own, without a user request, ends at a handoff.
+1. Read user instructions and repository guidance from the PR head checkout, including a `ship-conventions` skill when the repository has one (its merge rules win). A babysit request covers PR comments and replies, scoped fixes, commits and pushes, CI reruns, syncing with the base (`sync-pr`) and the final squash merge. It does not cover bypassing required approvals or branch policies, rewriting others' commits, unrelated changes, deploying, or messaging outside the PRs. Babysitting that the model started on its own, without a user request, ends at a handoff.
 2. Read the PRs' heads, bases, published feedback, checks and mergeability. Resume existing loop state and comment markers rather than starting over. Stop on merged or closed PRs and report their real state.
 3. Record the merge policy. Under full stop, turn off auto-merge and remove the PR from any merge queue now, before any other work.
 4. Read [references/protocol.md](references/protocol.md) for loop state, PR comments, waiting and the final handshake, and [references/conventions.md](references/conventions.md) to derive the convention checks from the repository's guidance.
