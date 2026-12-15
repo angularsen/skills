@@ -9,7 +9,7 @@ Accept PR URLs or numbers, or infer them from the session or current branch. Rel
 
 The author coordinates and makes every change. Independent review comes from the `review` skill (or `council`). No recursive babysitters or competing writers.
 
-**Babysitting means to completion.** Drive the PR to a squash merge without asking for approval, re-review or progress check-ins. Involve the user only for a decision only they can make (the list in the `ship` skill: production-affecting steps, unsettled product choices, an unresolved reviewer dispute, CI or protection changes, messages outside the team). Stop at a handoff instead of merging only when the user says **full stop**, "don't merge" or "until ready for my review".
+**Babysitting means to completion.** Drive the PR to a squash merge without asking for approval, re-review or progress check-ins. Involve the user only for a decision only they can make (the list in the `ship` skill: production-affecting steps, unsettled product choices, an unresolved reviewer dispute, CI or protection changes, messages outside the team). Stop at a handoff instead of merging only under **full stop**, as the `ship` skill defines it: the user says "full stop", "don't merge" or "until ready for my review", or asks for a preview or QR build to look at. Turn off auto-merge and queueing as soon as that is known, recheck before every push, and merge only on the user's go-ahead.
 
 ## Start
 

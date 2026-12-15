@@ -18,7 +18,7 @@ Get one independent reviewer, from a different provider than the author, to find
 
 ## 2. Brief and run
 
-Commit local work first (a WIP commit is fine): the reviewer sees committed history only, and an uncommitted change reviews as an empty diff. Prepare a detached checkout of the exact head for the reviewer, outside the author's working tree, and a session directory outside tracked source. Write a brief per [references/brief.md](references/brief.md).
+The reviewer sees committed history only. For a PR, review its pushed head. For local work, commit just the change under review first (a WIP commit is fine), leaving unrelated changes uncommitted; an uncommitted change reviews as an empty diff. Prepare a detached checkout of the exact head for the reviewer, outside the author's working tree, and a session directory outside tracked source. Write a brief per [references/brief.md](references/brief.md).
 
 Run each round with `scripts/reviewer.mjs` (usage in [references/cli.md](references/cli.md)). It resumes the same reviewer session every round, so the reviewer keeps context and no extra threads pile up. Run it in the background and wait on the process; never start a second turn while one is running.
 
@@ -38,7 +38,7 @@ Run each round with `scripts/reviewer.mjs` (usage in [references/cli.md](referen
 
 - **Converged:** no open or disputed blocker or should, and the reviewer completed its functional and convention checks (anything it could not check is listed as unverified, not passed). Report it as reviewed.
 - **Budget spent, only nits open:** the author decides each, and the report lists them as "not approved by the reviewer".
-- **Budget spent with a should open:** the author may fix it without another round when the fix is small and verified by a test; otherwise it is the user's decision.
+- **Budget spent with a should open:** fix it, then run one **verification pass**: the reviewer only checks that the listed findings are closed and the published title and body match the head, without new discovery. A verification pass is not a round. If it leaves anything open, it is the user's decision.
 - **Budget spent with a blocker open:** that is a decision for the user; report the blocker with both sides and a recommendation.
 
-Running out of budget is never approval. Report the reviewer model and effort, rounds used, findings fixed, and every author decision. When the review is part of a PR, put that summary in the PR description.
+Babysit's final check on the merged-to-be head and published body is also a verification pass when the budget is spent. Running out of budget is never approval. Report the reviewer model and effort, rounds used, findings fixed, and every author decision. When the review is part of a PR, put that summary in the PR description.
