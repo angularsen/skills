@@ -110,7 +110,7 @@ The scheduled run deletes only rebuildable build output (`node_modules`, `.next`
 
 ## Wrap up
 
-Close out an agent session: check what is truly outstanding (uncommitted work, open PRs, unanswered decisions, running deploys), recap it with recommended next steps, and offer to resolve, park or discard. Then it cleans up the session's worktree, processes and temp files, keeps anything recoverable in `~/.agents/wrap-up-trash` for 7 days, proposes learnings for `AGENTS.md` or skills, and settles the T3 Code thread. It never archives sessions.
+Close out an agent session: check what is truly outstanding (uncommitted work, open PRs, unanswered decisions, running deploys), recap it with recommended next steps, and offer to resolve, park or discard. Then it cleans up the session's worktree, processes and temp files, on discard saves unpushed commits, staged and unstaged changes and untracked non-ignored files to `~/.agents/wrap-up-trash` (deleted after 7 days by the next wrap-up or weekly update), proposes learnings for `AGENTS.md` or skills, and settles the T3 Code thread. It never archives sessions.
 
 Trigger it with "wrap up", "settle" or "we done here?". It replaces `retro`, now in [archive/](archive/).
 

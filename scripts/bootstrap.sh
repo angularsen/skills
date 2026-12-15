@@ -7,7 +7,8 @@
 #
 # Usage: scripts/bootstrap.sh [install|update|unschedule|status] [--local] [--no-schedule]
 #   install     all four steps (default)
-#   update      pull the clone if it is clean and on main, then steps 1-3 (what the schedule runs)
+#   update      pull the clone if it is clean and on main, then steps 1-3, and prune wrap-up
+#               recovery saves older than 7 days (what the schedule runs)
 #   --local     install skills from this clone instead of GitHub (to try unpublished changes)
 # Run it from a long-lived clone such as ~/dev/my/skills: the schedule calls this file by path.
 # Windows: scripts/bootstrap.ps1.
@@ -36,6 +37,20 @@ LOG_LINUX="$HOME/.local/state/skills-bootstrap.log"
 [ "$SOURCE" = local ] && SOURCE=$ROOT
 
 say() { printf '\n== %s\n' "$*"; }
+
+# Print the current crontab; nothing when there is none; fail when it cannot be read,
+# so a replacement is never written over jobs we could not see.
+read_crontab() {
+  local out
+  if out=$(crontab -l 2>&1); then printf '%s\n' "$out"; return 0; fi
+  case "$out" in *"no crontab for"*) return 0 ;; esac
+  echo "Cannot read crontab: $out" >&2
+  return 1
+}
+
+prune_recovery() {
+  bash "$ROOT/skills/wrap-up/scripts/save-recovery.sh" --prune
+}
 
 check_tools() {
   local missing=0
@@ -112,7 +127,8 @@ PY
       local cmd line
       cmd=$(printf 'PATH=%q /bin/bash %q update >> %q 2>&1' "$PATH" "$SELF" "$LOG_LINUX")
       line="0 9 * * 1 ${cmd//%/\\%} # $LABEL"
-      { crontab -l 2>/dev/null | grep -v "# $LABEL" || true; echo "$line"; } | crontab -
+      local current; current=$(read_crontab)
+      { printf '%s\n' "$current" | grep -v -e "# $LABEL" -e '^$' || true; echo "$line"; } | crontab -
       echo "Mondays 09:00, log $LOG_LINUX"
       ;;
     *) echo "Use scripts/bootstrap.ps1 on Windows" >&2 ;;
@@ -122,7 +138,7 @@ PY
 unschedule() {
   case "$(uname -s)" in
     Darwin) launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true; rm -f "$PLIST" ;;
-    Linux) { crontab -l 2>/dev/null | grep -v "# $LABEL" || true; } | crontab - ;;
+    Linux) local current; current=$(read_crontab); { printf '%s\n' "$current" | grep -v -e "# $LABEL" -e '^$' || true; } | crontab - ;;
   esac
   echo "Weekly update removed"
 }
@@ -137,7 +153,7 @@ case "$ACTION" in
     [ "$SCHEDULE" = 0 ] || schedule
     ;;
   update)
-    check_tools; pull_clone; install_skills; remove_archived; install_instructions ;;
+    check_tools; pull_clone; install_skills; remove_archived; install_instructions; prune_recovery ;;
   unschedule) unschedule ;;
   status)
     npx --yes skills list --global 2>/dev/null || true

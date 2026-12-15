@@ -70,7 +70,14 @@ switch ($Action) {
     Install-Skills; Remove-Archived; Install-Instructions
     if (-not $NoSchedule) { Register-Update }
   }
-  'update' { Test-Tools; Update-Clone; Install-Skills; Remove-Archived; Install-Instructions }
+  'update' {
+    Test-Tools; Update-Clone; Install-Skills; Remove-Archived; Install-Instructions
+    # Prune wrap-up recovery saves older than 7 days.
+    $trash = Join-Path $HOME '.agents\wrap-up-trash'
+    if (Test-Path $trash) {
+      Get-ChildItem $trash -Directory | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) } | Remove-Item -Recurse -Force
+    }
+  }
   'unschedule' { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue; Write-Host 'Weekly update removed' }
   'status' {
     npx --yes skills list --global

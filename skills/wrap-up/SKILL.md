@@ -11,7 +11,7 @@ A wrap-up request authorizes everything below except discarding work, closing PR
 
 ## 1. Inventory what this session owns
 
-Ownership needs evidence from the session itself: the worktree or branch it created, processes it started (by recorded PID, task or shell id, after checking the command line), PRs it opened or pushed to, files it created, PR watches it set. A file the session edited in a checkout that already had other changes is **mixed**: only the session's own hunks are its to discard, and when they can't be told apart, the file is left as it is. Everything else, including other threads' stale worktrees, is left alone (that is `disk-cleanup`'s job).
+Ownership needs evidence from the session itself: the worktree or branch it created, processes it started (by recorded PID, task or shell id, after checking the command line), PRs it opened or pushed to, files it created, PR watches it set. A file the session edited in a checkout that already had other changes, or that someone else edited after it, is **mixed**: only the session's own hunks are its to discard, and when they can't be told apart, the file is left as it is. Everything else, including other threads' stale worktrees, is left alone (that is `disk-cleanup`'s job).
 
 Refresh the state from the source before judging it: `git status`, `git log @{upstream}..` (or against the default branch when there is no upstream), live PR state, CI, deploy runs. State remembered from earlier in the session is stale.
 
@@ -38,13 +38,24 @@ With nothing outstanding, the recap is just the follow-ups (or nothing) and wrap
 
 ## 4. Clean up
 
-1. Delete scratch first, so it is not swept into the recovery save.
-2. **Discard only:** for each checkout with session changes or unpushed commits, run `scripts/save-recovery.sh <checkout> <label>` from this skill's folder. It saves unpushed commits as a bundle, staged and unstaged changes as separate patches, and untracked non-ignored files as a tarball under `~/.agents/wrap-up-trash/`, prints the folder and exits non-zero on any failure. On failure, stop and report; discard nothing. Ignored files are not saved.
-3. Otherwise run `scripts/save-recovery.sh --prune`, which deletes recovery folders older than 7 days. Every wrap-up prunes, so old saves expire without a scheduler.
-4. Stop the processes this session started, gracefully first, by handle.
-5. In T3 Code, `unwatch_pull_request` for every PR this session watches.
-6. **Discard only:** remove a session-owned worktree with `git worktree remove --force <path>` once step 2 printed its save folder, then `git worktree prune` from the main checkout, and delete its local branches that are merged or saved. In a checkout the user also works in, revert only the session's own files and hunks (`git restore --staged --worktree -- <paths>`, `git clean -f -- <paths>` for files it created) and leave mixed files as they are.
-7. **Done or park:** remove a session-owned worktree only if it is clean and its branch is merged or pushed (`git worktree remove <path>`); otherwise keep it and name it in the receipt.
+Every branch:
+
+1. Delete scratch, so it is not swept into a recovery save.
+2. Run `scripts/save-recovery.sh --prune` from this skill's folder; it deletes recovery folders older than 7 days. The weekly bootstrap update prunes too.
+
+**Done** (nothing outstanding):
+
+3. Stop the processes this session started, gracefully first, by handle. In T3 Code, `unwatch_pull_request` for every PR it watches.
+4. Remove a session-owned worktree that is clean and whose branch is merged or pushed (`git worktree remove <path>`, then `git worktree prune` from the main checkout). Keep any other and name it in the receipt.
+
+**Park:** nothing beyond steps 1–2. Processes, watches, worktrees and files stay so the work can resume; the receipt lists them.
+
+**Discard all:**
+
+3. Stop the processes this session started and unwatch its PRs first, so nothing writes to a checkout after it is saved.
+4. For each checkout with session changes or unpushed commits, run `scripts/save-recovery.sh <checkout> <label>`. It saves unpushed commits as a bundle, staged and unstaged changes as separate patches, and untracked non-ignored files as a tarball under `~/.agents/wrap-up-trash/`, prints the folder, and exits non-zero on any failure. On failure, stop and report; discard nothing. Ignored files are not saved: they are build output, caches or local secrets.
+5. Remove a worktree only if the session created it and every change and unpushed commit in it is the session's own; check `git status` again first, and if anything changed since the save, save again. Use `git worktree remove --force <path>` when step 4 printed a folder for it, plain `git worktree remove <path>` when it was already clean, then `git worktree prune`. Delete its local branches that are merged or saved.
+6. In a checkout the user also works in, revert only the session's own files and hunks (`git restore --staged --worktree -- <paths>`, `git clean -f -- <paths>` for files it created) and leave mixed files as they are.
 
 ## 5. Learnings
 

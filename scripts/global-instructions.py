@@ -11,6 +11,7 @@ A file with a missing, repeated or out-of-order marker is left untouched and rep
 Writes are atomic. Rerun after changing global/AGENTS.md; bootstrap does this on update.
 """
 import os
+import re
 import sys
 import tempfile
 
@@ -18,7 +19,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "global", "AGENTS.md")
 START = "<!-- angularsen/skills:global:start (managed by scripts/bootstrap; edit global/AGENTS.md in angularsen/skills) -->"
 END = "<!-- angularsen/skills:global:end -->"
-START_PREFIX = "<!-- angularsen/skills:global:start"
 
 
 class Ambiguous(Exception):
@@ -41,18 +41,30 @@ def read(path):
         return ""
 
 
+START_LINE = re.compile(r"<!-- angularsen/skills:global:start(?: \([^\n]*\))? -->")
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+
+
 def find_block(text):
-    """(start, end) character offsets of the managed block including its trailing newline, or None."""
-    lines = text.splitlines(keepends=True)
+    """(start, end) character offsets of the managed block including its trailing newline, or None.
+
+    Marker lines inside fenced code blocks (CommonMark: a fence closes on the same
+    character, at least as long) are examples, not markers.
+    """
     starts, ends, offset = [], [], 0
-    fenced = False
-    for line in lines:
-        stripped = line.strip()
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            fenced = not fenced
-        elif not fenced and stripped.startswith(START_PREFIX) and stripped.endswith("-->"):
+    fence = None
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        opener = FENCE.match(body)
+        if fence:
+            if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= len(fence) \
+                    and not body[opener.end():].strip():
+                fence = None
+        elif opener and not (opener.group(1)[0] == "`" and "`" in body[opener.end():]):
+            fence = opener.group(1)
+        elif START_LINE.fullmatch(body.strip()):
             starts.append(offset)
-        elif not fenced and stripped == END:
+        elif body.strip() == END:
             ends.append(offset + len(line))
         offset += len(line)
     if not starts and not ends:

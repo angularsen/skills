@@ -45,7 +45,8 @@ saved=0
 } >"$dest/info.txt"
 
 # Unpushed commits: everything on HEAD that no remote branch has.
-if [ -n "$(git rev-list -n1 HEAD --not --remotes)" ]; then
+unpushed=$(git rev-list -n1 HEAD --not --remotes)
+if [ -n "$unpushed" ]; then
   git bundle create "$dest/unpushed.bundle" HEAD --not --remotes 2>/dev/null
   git bundle verify "$dest/unpushed.bundle" >/dev/null 2>&1
   echo "restore commits: git fetch '$dest/unpushed.bundle' HEAD && git switch -c <name> FETCH_HEAD" >>"$dest/info.txt"
@@ -65,8 +66,11 @@ if ! git diff --quiet; then
 fi
 
 # Untracked files that are not ignored.
-if [ -n "$(git ls-files --others --exclude-standard | head -n1)" ]; then
-  git ls-files --others --exclude-standard -z | tar --null -T - -czf "$dest/untracked.tar.gz"
+untracked=$(git ls-files --others --exclude-standard -z | tr '\0' '\n')
+if [ -n "$untracked" ]; then
+  git ls-files --others --exclude-standard -z >"$dest/.untracked-list"
+  tar --null -T "$dest/.untracked-list" -czf "$dest/untracked.tar.gz"
+  rm -f "$dest/.untracked-list"
   tar -tzf "$dest/untracked.tar.gz" >/dev/null
   echo "restore untracked: tar -xzf '$dest/untracked.tar.gz' -C <checkout>" >>"$dest/info.txt"
   saved=1
