@@ -15,19 +15,20 @@ The author coordinates and makes every change. Independent review comes from the
 
 1. Read user instructions and repository guidance from the PR head checkout. A babysit request covers PR comments and replies, scoped fixes, commits and pushes, CI reruns, syncing with the base (`sync-pr`) and the final squash merge. It does not cover bypassing required approvals or branch policies, rewriting others' commits, unrelated changes, deploying, or messaging outside the PRs. Babysitting that the model started on its own, without a user request, ends at a handoff.
 2. Read the PRs' heads, bases, published feedback, checks and mergeability. Resume existing loop state and comment markers rather than starting over. Stop on merged or closed PRs and report their real state.
-3. Read [references/protocol.md](references/protocol.md) for loop state, PR comments, waiting and the final handshake, and [references/conventions.md](references/conventions.md) to derive the convention checks from the repository's guidance.
+3. Record the merge policy. Under full stop, turn off auto-merge and remove the PR from any merge queue now, before any other work.
+4. Read [references/protocol.md](references/protocol.md) for loop state, PR comments, waiting and the final handshake, and [references/conventions.md](references/conventions.md) to derive the convention checks from the repository's guidance.
 
 ## Work the loop
 
 Repeat until converged:
 
 1. **Comments.** Read every open comment and thread. Fix valid ones. Ask on the thread about an unclear one, tell the user in the session, and carry on with everything else. The user's own PR comments are their instructions; one that conflicts with the brief is a user decision.
-2. **Review.** Run the `review` skill on the PR (round budget, grading and ledger live there). Send each later round the fixes for newly addressed comments too.
+2. **Review.** Run the `review` skill on the PR (round budget, grading and ledger live there). Continue the review `ship` started, if any: same reviewer session, ledger and rounds used. Send each later round the fixes for newly addressed comments too.
 3. **Change.** Make the agreed changes, test, commit, push, reply.
 4. **Resolve.** Resolve each thread once it is settled: the reviewer verified the fix, or the reasoning for a rejected or author-decided finding is posted on it. This includes threads from people and bots when the reply names the fix commit and the fix does what was asked. Leave open a thread that holds a question, a disagreement, a partial fix or a pending user decision.
-5. **Visual proof.** If the PR changes UI and has no before/after images, add them per the `ship` skill's visual-proof reference.
+5. **Visual proof.** If the PR changes UI, its before/after images must show the current head: add them, or recapture screens a fix changed, per the `ship` skill's visual-proof reference.
 
-**Converged:** no unaddressed comments and no open blocker or should from review. Only nits or subjective preferences left also counts; record why. A concrete unmet documented convention is not a nit.
+**Converged:** no unaddressed comments and the `review` skill converged. Only nits or subjective preferences left also counts; record why. A concrete unmet documented convention is not a nit.
 
 - **CI:** read failed-job logs on the current head. Fix failures this PR caused. Rerun transient or flaky failures at most three times per head and failure signature. Never weaken checks or change unrelated code to get green.
 - **Base moved:** when the PR is behind with conflicts, behind where branch rules require it, or the base changed the same files or concepts, run `sync-pr`. A REWORK, CLOSE or DECIDE verdict from it goes to the user. Otherwise leave a mergeable PR alone.

@@ -10,7 +10,9 @@ Finished work in, merged PR out. The user hands it over and hears back only for 
 ## Merge policy
 
 - **Full send** (the default, and what "full send" says explicitly): merge once review and checks pass.
-- **Full stop** (only when the user says "full stop", "don't merge" or asks to review it first): never merge. Turn off auto-merge and remove the PR from any merge queue, recheck that before every push, and hand back with the PR ready.
+- **Full stop** (only when the user says "full stop", "don't merge", asks to review it first, or asks for a preview or QR build to look at): never merge. Turn off auto-merge and remove the PR from any merge queue as soon as the PR exists, recheck that before every push, and hand back with the PR ready. A merge go-ahead from the user afterwards switches to full send.
+
+Decide the policy before step 1 and pass it to `babysit-pr`.
 
 Neither policy bypasses branch protection, required human approvals or `--admin`. When a required approval is missing, ask for that approval and nothing else.
 
@@ -29,11 +31,11 @@ Decide everything else yourself and record the decision in the PR description. A
 ## Steps
 
 1. **Commit.** Use the repository's `commit` skill or convention; otherwise end the message with the `agent-footer` skill's footer.
-2. **Prove it.** Run the checks that cover the change and keep the output. For any UI or UX change, capture visual proof per [references/visual-proof.md](references/visual-proof.md).
-3. **Review.** Run the `review` skill on the change before opening the PR, so reviewers and bots see a reviewed version.
+2. **Prove it.** Run the checks that cover the change and keep the output. For any UI or UX change, capture visual proof per [references/visual-proof.md](references/visual-proof.md), and capture it again for screens that later fixes change.
+3. **Review.** Run the `review` skill on the change before opening the PR, so reviewers and bots see a reviewed version. Babysitting continues this review (same session, ledger and round budget); it does not start a new one.
 4. **Open the PR** with the repository's `pr` skill; where there is none, use [references/pr-description.md](references/pr-description.md). Attach the visual proof. Open it as ready, not draft, so bots and CI run.
 5. **Babysit** with the `babysit-pr` skill: comments, bots, CI, conflicts (via `sync-pr`), re-review, merge under the policy above. Companion PRs merge in contract order (for example backend before UI).
-6. **Human review, only when asked.** If the user asked to look first, or to see a preview or QR build, hand back the PR link and the preview link or QR code (for native apps, state whether the change needs a store build or ships over the air), then merge on their go.
+6. **Human review, only when asked (full stop).** Hand back the PR link and the preview link or QR code (for native apps, state whether the change needs a store build or ships over the air). Merge on their go, via the `babysit-pr` finish.
 7. **Report back.** After the last step (merge, or deploy when the user asked for one), post where the user asked to hear: the session reply, and the Slack thread when they named one (with the `slack-voice` skill). Deploying is the repository's own skill and runs only when asked ("ship and deploy").
 8. **Wrap up** with the `wrap-up` skill once nothing is left open.
 

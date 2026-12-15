@@ -25,7 +25,7 @@ Give every member the same round-1 brief and its own session directory and detac
 
 - Merge findings into one ledger. Findings about the same defect become one entry that lists every member who raised it; a finding raised by several members weighs more when grading.
 - Grade, fix and answer as in `review`. In later rounds, send each member its own open findings plus a short list of the fixes; members with nothing open get only the fix list.
-- Converged when no blocker or should is open for any member. A member who stays unconvinced after two exchanges gets an author decision, recorded with its reasoning.
+- Converged when no blocker or should is open for any member. Disputes follow `review`: a member still disputing a blocker or should after two exchanges makes it the user's decision.
 
 ## Report
 

@@ -4,7 +4,7 @@
 
 Check installed `codex exec --help` / `codex exec resume --help` or `claude --help` on a new host. Use the model picked from `reviewers.yaml`; pass its effort (medium, high or xhigh) explicitly. Reuse normal CLI authentication; never copy credentials into briefs.
 
-Prepare isolated reviewer checkouts and a persistent local session directory outside tracked source. Request uses absolute paths and a discovered model ID:
+Prepare isolated reviewer checkouts and a persistent local session directory outside tracked source. Request uses absolute paths and a discovered model ID. `provider` is the model's `harness` from `reviewers.yaml` (`codex` or `claude`), not its `provider`; other harnesses (such as `gemini`) are not supported by the helper yet, so skip those models.
 
 ```json
 {

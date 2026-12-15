@@ -11,9 +11,10 @@ A sync request authorizes updating the PR's own branch, including a force-with-l
 
 ## 1. What changed since the last sync
 
-1. Use a disposable worktree when the active checkout is dirty or in use. Fetch, record the PR head SHA and the base SHA, and find the last sync point: the merge base, or the most recent base merge on the branch.
-2. Read the PR's goal, review threads and full diff.
-3. List what landed on the base since the last sync: commits and merged PRs. Highlight those that touch the PR's files, and those that touch the same **concepts** in other files: the same API, type, table, setting, skill or behaviour.
+1. Use a disposable worktree when the active checkout is dirty or in use. Fetch, record the remote PR head SHA and the base SHA, and find the last sync point: the merge base, or the most recent base merge on the branch.
+2. Start from the remote PR head. If you have local commits, the remote head must be an ancestor of them (`git merge-base --is-ancestor <remote head> HEAD`); otherwise integrate the missing remote commits first. Never drop commits you do not have locally.
+3. Read the PR's goal, review threads and full diff.
+4. List what landed on the base since the last sync: commits and merged PRs. Highlight those that touch the PR's files, and those that touch the same **concepts** in other files: the same API, type, table, setting, skill or behaviour.
 
 ## 2. Bring the branch up to date
 
@@ -22,7 +23,7 @@ Follow the repository's convention: merge the base into the branch where PRs are
 - Resolve conflicts preserving both sides' intent and the base's newer invariants. A conflict that reveals a clash of designs is a REWORK signal, not something to paper over. Use the `shy` skill for conflicts when it is installed.
 - Changed submodules are separate repositories: update them deepest-first, then record the parent's gitlinks.
 - Run the checks that cover the touched area. After a rebase, compare with `git range-diff` that each commit still does what it did.
-- Push. After a rebase, push with `--force-with-lease=<branch>:<head SHA recorded in step 1>`, never plain `--force`.
+- Push to the PR's own remote and branch, naming both. After a rebase, push with `--force-with-lease=<branch>:<remote head SHA recorded in step 1>`, never plain `--force`. When a squash was requested, do not push yet: push once after the squash.
 
 ## 3. Step back: verdict
 
@@ -39,4 +40,4 @@ Fifteen seconds to read: what this PR is, where it stands, what changed on the b
 
 ## Squash (only on request)
 
-When asked to squash, after step 2: create a backup ref `backup/<branch>-<timestamp>`, `git reset --soft <base SHA>`, commit with a message describing the whole change (keep contributors' co-author credit), then verify that `HEAD^` is the base SHA, that `<base>..HEAD` is one commit, and that `git rev-parse HEAD^{tree}` equals the backup's tree. Publish with the explicit lease above. Never squash the default branch, a protected branch, or a branch another worktree has checked out.
+When asked to squash, after step 2: create a backup ref `backup/<branch>-<timestamp>`, `git reset --soft <base SHA>`, commit with a message describing the whole change (keep contributors' co-author credit), then verify that `HEAD^` is the base SHA, that `<base>..HEAD` is one commit, and that `git rev-parse HEAD^{tree}` equals the backup's tree. Publish once, with the explicit lease on the remote head recorded in step 1 (the step 2 update was not pushed). Never squash the default branch, a protected branch, or a branch another worktree has checked out.
