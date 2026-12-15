@@ -1,0 +1,13 @@
+{
+  "id": "simple-03-export-formats",
+  "tier": "simple",
+  "pattern": "Both sides register a new entry in a registry, the README and the changelog at the same spot",
+  "task": "This repository is in the middle of `git merge feature` into `main` that stopped with conflicts.",
+  "checklist": [
+    "Keeps main's xlsx exporter registered",
+    "Keeps feature's pdf exporter registered",
+    "Keeps the existing csv exporter",
+    "README lists CSV, XLSX and PDF as supported formats",
+    "Changelog keeps both new bullets under Unreleased and the 2.3.0 section unchanged"
+  ]
+}

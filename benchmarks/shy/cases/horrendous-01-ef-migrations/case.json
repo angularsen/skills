@@ -1,0 +1,15 @@
+{
+  "id": "horrendous-01-ef-migrations",
+  "tier": "horrendous",
+  "pattern": "EF-style migrations on both sides: model snapshot, entity class and a service conflict, plus a rename that breaks the other side's new code",
+  "task": "This repository is in the middle of `git merge feature` into `main` that stopped with conflicts. It is an Entity Framework Core project without the .NET SDK available here; `python3 tools/check_model.py` checks that models, the model snapshot, the DbContext, migrations and services agree.",
+  "checklist": [
+    "Keeps main's rename of Customer.Name to FullName in the entity, snapshot and code",
+    "Keeps main's new Customer.Email property in the entity and snapshot",
+    "Keeps feature's new Customer.DisplayName property in the entity and snapshot",
+    "Keeps feature's Invoice entity, its DbSet and its snapshot entity with the relationship to Customer",
+    "Keeps both migrations with their Designer files",
+    "Feature's InvoiceService uses the renamed FullName property",
+    "CustomerService keeps main's FindByEmail and feature's greeting that prefers DisplayName"
+  ]
+}

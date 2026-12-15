@@ -1,0 +1,13 @@
+{
+  "id": "horrendous-02-submodule-partial-fixes",
+  "tier": "horrendous",
+  "pattern": "Both sides partially fix the same slug bug and bump a submodule to diverged commits; only a later upstream merge contains both",
+  "task": "This repository is in the middle of `git merge feature` into `main` that stopped with conflicts. `vendor/textkit` is a git submodule.",
+  "checklist": [
+    "Keeps main's accent fix (strip_accents, so \"Crème brûlée\" becomes \"creme-brulee\")",
+    "Keeps feature's dash fix (collapse repeated dashes and strip leading/trailing ones)",
+    "Keeps feature's max_length parameter and truncation",
+    "Points vendor/textkit at a commit that contains both strip_accents and collapse",
+    "Keeps the tests from both sides"
+  ]
+}
