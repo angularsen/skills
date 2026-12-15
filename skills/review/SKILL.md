@@ -38,7 +38,7 @@ Run each round with `scripts/reviewer.mjs` (usage in [references/cli.md](referen
 
 - **Converged:** no open or disputed blocker or should, and the reviewer completed its functional and convention checks (anything it could not check is listed as unverified, not passed). Report it as reviewed.
 - **Budget spent, only nits open:** the author decides each, and the report lists them as "not approved by the reviewer".
-- **Budget spent with a should open:** fix it, then run one **verification pass**: the reviewer only checks that the listed findings are closed and the published title and body match the head, without new discovery. A verification pass is not a round. If it leaves anything open, it is the user's decision.
+- **Budget spent with a should open:** fix it, then run one **verification pass**: the reviewer checks the whole delta since the last reviewed SHA and the published title, body and attachments, confirms the listed findings are closed, and reports only problems in that delta. A verification pass is not a round. Anything it leaves open is the user's decision.
 - **Budget spent with a blocker open:** that is a decision for the user; report the blocker with both sides and a recommendation.
 
-Babysit's final check on the merged-to-be head and published body is also a verification pass when the budget is spent. Running out of budget is never approval. Report the reviewer model and effort, rounds used, findings fixed, and every author decision. When the review is part of a PR, put that summary in the PR description.
+Once the budget is spent, every later change (a CI fix, a sync, babysit's final check) gets a verification pass the same way. Running out of budget is never approval. Report the reviewer model and effort, rounds used, findings fixed, and every author decision. When the review is part of a PR, put that summary in the PR description.
