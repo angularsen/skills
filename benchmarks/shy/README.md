@@ -2,7 +2,7 @@
 
 A harness that measures whether the [`shy`](../../skills/shy) skill makes agents better at resolving merge and rebase conflicts than a plain "resolve the conflicts" prompt, with headless agent runs on conflicts whose correct resolution is known.
 
-**First pass (96 runs): archive `shy`.** Every run was correct and lost nothing, with or without the skill; on the hard tiers shy only made runs 32% slower. Details in [REPORT.md](REPORT.md), aggregates in [results/first-pass.json](results/first-pass.json).
+**First pass (96 runs): archive `shy`.** Every run was correct and the blind judge found no lost intent, with or without the skill; on the hard tiers shy only made runs 32% slower. Details in [REPORT.md](REPORT.md), aggregates in [results/first-pass.json](results/first-pass.json).
 
 ## What a run is
 
@@ -19,7 +19,7 @@ One run = one case × one arm × one model × one repeat.
    - *Markers*: no conflict start or end marker in any file changed since the merge base.
    - *Check*: the synthetic case's hidden `check.sh`, or the real case's local build/test command.
 5. **Judge** twice with a separate model (`claude-sonnet-5-5`, medium effort, no tools) that never sees the arm or the model:
-   - *Nothing lost*: the case's numbered intent checklist and the result: the names of all files changed since the merge base, the full content of the conflicted files, of files that differ from the reference and (up to 60) of every changed file, with long files shown as a diff from the merge base, submodule histories, and for rebases each replayed commit's diff. The judge must return exactly one verdict per item, in order: kept, lost, or unknown when the material does not show enough. Nothing is lost when no item is judged lost; unknown items are counted separately (`checklist_items_unknown`). Runs whose evidence was cut short are flagged `judge_evidence_truncated`.
+   - *Nothing lost*: the case's numbered intent checklist and the result: the names of all files changed since the merge base, the full content of the conflicted files, of files that differ from the reference and (up to 60) of every changed file, with long files shown as a diff from the merge base, submodule histories, and for rebases each replayed commit's diff. The judge must return exactly one verdict per item, in order: kept, lost, or unknown when the material does not show enough. `nothing_lost` means no item judged lost and `nothing_lost_confirmed` means every item judged kept; the true rate lies between them, and the keep rule only returns keep or archive when the verdict holds at both ends (otherwise *undecided*). Runs whose evidence was cut short are flagged `judge_evidence_truncated`.
    - *Closeness*: `git diff REFERENCE RESULT` over the same files, plus both commit series for rebases and both submodule histories when they differ, rated 0-10 for semantic closeness. Only a run identical to the reference skips the judge and scores 10.
 
 ## Scores
@@ -27,7 +27,7 @@ One run = one case × one arm × one model × one repeat.
 | Score | Synthetic cases | Real cases |
 |---|---|---|
 | **Correct** | completed, no conflict markers, and the case's hidden `check.sh` passes | completed, no conflict markers, and the local build/test command passes; a case marked `"check": "none"` in the manifest (docs only) needs no command, and any other case without one fails grading |
-| **Nothing lost** | no checklist item judged lost (blind judge) | same |
+| **Nothing lost** | no checklist item judged lost (blind judge); also reported as *all items confirmed kept* | same |
 | **Closeness** | 0-10 against `reference.sh`'s resolution | 0-10 against the merge that actually landed |
 | **Time, tokens** | wall-clock seconds; input/output tokens and cost as the CLI reports them | same |
 
@@ -35,7 +35,7 @@ One run = one case × one arm × one model × one repeat.
 
 ## Keep rule
 
-Decided before the first run (see [docs/plan.md](../../docs/plan.md)): `shy` stays only if, on the complex and horrendous tiers, it improves correctness **and** nothing-lost by ≥ 15 points without being slower (median time), **or** it is ≥ 30% faster at equal accuracy (neither score lower). `bench.py report` computes this pooled over both models and per model, and withholds the verdict when a hard-tier case/model/repeat cell is missing from either arm or a run failed.
+Decided before the first run (see [docs/plan.md](../../docs/plan.md)): `shy` stays only if, on the complex and horrendous tiers, it improves correctness **and** nothing-lost by ≥ 15 points without being slower (median time), **or** it is ≥ 30% faster at equal accuracy (neither score lower). `bench.py report` computes this pooled over both models and per model, and withholds the verdict when a hard-tier case/model/repeat cell is missing from either arm, a run failed or a run was graded by an older grader.
 
 ## Cases
 

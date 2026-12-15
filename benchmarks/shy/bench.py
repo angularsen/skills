@@ -763,10 +763,10 @@ def cmd_regrade(args):
 
     def one(p):
         rec = json.loads(p.read_text())
-        if rec.get("grade_version") == GRADE_VERSION and not args.force:
+        err = out_dir / "errors" / f"{rec['run_id']}.json"
+        if rec.get("grade_version") == GRADE_VERSION and not args.force and not err.exists():
             return f"skip {rec['run_id']}"
         rec.setdefault("op_finished", rec.get("completed"))
-        err = out_dir / "errors" / f"{rec['run_id']}.json"
         try:
             grade_run(cases[rec["case"]], rec, out_dir, ref_checks)
         except Exception as e:  # the stale grade stays in runs/; this record makes report withhold the verdict
@@ -832,6 +832,7 @@ def summarize(rs):
         "runs": len(rs),
         "correct_pct": pct([r.get("correct") for r in rs]),
         "nothing_lost_pct": pct([r.get("nothing_lost") for r in rs]),
+        "nothing_lost_confirmed_pct": pct([kept_all(r) for r in rs]),
         "checklist_item_pct": round(100 * sum(r.get("checklist_kept") or 0 for r in rs)
                                     / max(1, sum(r.get("checklist_total") or 0 for r in rs)), 1),
         "completed_pct": pct([r.get("completed") for r in rs]),
@@ -856,6 +857,20 @@ def rate(rs, key):
     return Fraction(sum(1 for r in rs if r.get(key)), len(rs))
 
 
+def kept_all(r):
+    """Every checklist item judged kept and no markers: the lower bound of nothing-lost."""
+    return bool(r.get("nothing_lost")) and not r.get("checklist_unknown")
+
+
+def lost_rate(rs, unknown_counts_as_kept):
+    return Fraction(sum(1 for r in rs if (r.get("nothing_lost") if unknown_counts_as_kept else kept_all(r))),
+                    len(rs))
+
+
+def exact_median(rs):
+    return statistics.median(Fraction(str(r["seconds"])) for r in rs)
+
+
 def keep_rule(rs, failed=()):
     """The pre-registered keep rule. Withheld unless every hard-tier case/model/repeat cell exists in both arms."""
     hard = [r for r in rs if r["tier"] in ("complex", "horrendous")]
@@ -871,21 +886,29 @@ def keep_rule(rs, failed=()):
     rsy = [r for r in hard if r["arm"] == "shy"]
     none, shy = summarize(rn), summarize(rsy)
     d_correct = 100 * (rate(rsy, "correct") - rate(rn, "correct"))
-    d_lost = 100 * (rate(rsy, "nothing_lost") - rate(rn, "nothing_lost"))
-    t_none = statistics.median(r["seconds"] for r in rn)
-    t_shy = statistics.median(r["seconds"] for r in rsy)
-    speedup = 1 - Fraction(t_shy) / Fraction(t_none)
-    accuracy_gain = d_correct >= 15 and d_lost >= 15 and t_shy <= t_none
-    faster_equal = speedup >= Fraction(3, 10) and d_correct >= 0 and d_lost >= 0
+    # Unknown checklist items (evidence the judge could not see) give nothing-lost a range. Keep only if shy
+    # passes at its worst (its unknowns lost, the control's kept); archive only if it fails at its best.
+    d_lost_worst = 100 * (lost_rate(rsy, False) - lost_rate(rn, True))
+    d_lost_best = 100 * (lost_rate(rsy, True) - lost_rate(rn, False))
+    t_none, t_shy = exact_median(rn), exact_median(rsy)
+    speedup = 1 - t_shy / t_none
+
+    def passes(d_lost):
+        return (d_correct >= 15 and d_lost >= 15 and t_shy <= t_none,
+                speedup >= Fraction(3, 10) and d_correct >= 0 and d_lost >= 0)
+
+    worst, best = passes(d_lost_worst), passes(d_lost_best)
+    accuracy_gain, faster_equal = worst
+    verdict = "keep" if any(worst) else "archive" if not any(best) else "undecided: unknown checklist items"
     return {
         "scope": "complex + horrendous tiers, both models pooled",
         "none": none, "shy": shy,
         "delta_correct_pts": round(float(d_correct), 1),
-        "delta_nothing_lost_pts": round(float(d_lost), 1),
+        "delta_nothing_lost_pts_range": [round(float(d_lost_worst), 1), round(float(d_lost_best), 1)],
         "median_time_change_pct": round(float(-100 * speedup), 1),
         "rule_a_accuracy_gain_without_slowdown": accuracy_gain,
         "rule_b_30pct_faster_at_equal_accuracy": faster_equal,
-        "verdict": "keep" if (accuracy_gain or faster_equal) else "archive",
+        "verdict": verdict,
         "equal_accuracy_means": "neither correctness nor nothing-lost is lower than without shy",
     }
 
