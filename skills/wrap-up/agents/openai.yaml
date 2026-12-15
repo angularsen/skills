@@ -1,0 +1,4 @@
+interface:
+  display_name: "Wrap up"
+  short_description: "Recap, clean up and settle a finished agent session"
+  default_prompt: "Wrap up this session."

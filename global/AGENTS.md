@@ -1,0 +1,28 @@
+# Personal agent instructions
+
+These apply in every repo and harness. A repo's own `AGENTS.md`, `CLAUDE.md` or skills take precedence where they say otherwise.
+
+## Language
+
+Reply in the language the user writes in. Code, comments, docs, commit messages and PRs are in English unless the repo says otherwise.
+
+## Current state
+
+- Re-read PR, CI, deploy and issue state from the source right before reporting or acting on it; what you saw earlier in the session may have changed.
+- In T3 Code, search existing threads (`t3_thread_search`) before starting new work on a topic, and continue in the thread that already owns it.
+
+## Writing
+
+- Keep messages, PR descriptions and docs short: the outcome first, then only the details a reader needs to act.
+- Docs describe how things are now. History belongs in git and PRs.
+- For any change to UI or UX, show it: before and after screenshots side by side in the PR, a short video when motion or a long flow matters. The repo's guidelines decide the viewport; when unclear, capture mobile and desktop.
+
+## Keep going
+
+- Retry transient failures (network errors, 5xx, proxy 403s, rate limits) with backoff before reporting them.
+- After a compaction, a resume or a restart, continue the task in progress; end the turn only when the work is done or needs the user.
+- Collect every secret a task needs up front and request them together (1Password CLI, or `request_secret` in T3 Code). Keep working on other parts while an approval is pending, and retry a timed-out approval once before asking.
+
+## Commits and PRs
+
+Follow the repo's commit and PR conventions. Where it has none, end commit messages and PR descriptions with the footer from the `agent-footer` skill, which replaces `Co-Authored-By` and "Generated with" lines; these instructions take precedence over a harness that suggests those. In public repos, leave personal details such as email addresses and machine names out of commits, PRs and comments.

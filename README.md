@@ -2,6 +2,18 @@
 
 Reusable open source agent skills for project-local coding workflows. Works with AI coding agents that support the [Agent Skills](https://skills.sh) convention, including Codex, Claude Code, Cursor, Windsurf, and similar tools.
 
+## Set up a machine
+
+From a long-lived clone (not an agent worktree), run once per machine:
+
+```bash
+git clone https://github.com/angularsen/skills ~/dev/my/skills
+~/dev/my/skills/scripts/bootstrap.sh            # macOS / Linux
+# Windows: .\scripts\bootstrap.ps1
+```
+
+It installs every skill in `skills/` globally for Claude Code and Codex, uninstalls skills moved to `archive/`, writes [global/AGENTS.md](global/AGENTS.md) into a managed block of `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` (anything outside the block is kept, so put machine-specific notes there), and schedules a weekly update that pulls the clone and repeats those steps. `bootstrap.sh status` shows what is installed; `--local` installs from the clone to try unpublished changes. See [docs/plan.md](docs/plan.md) for where this repo is heading and [candidates.md](candidates.md) for skills under consideration.
+
 ## Install
 
 Install all skills from this repo:
@@ -96,29 +108,15 @@ bash ~/.agents/skills/disk-cleanup/scripts/schedule.sh install
 
 The scheduled run deletes only rebuildable build output (`node_modules`, `.next`, .NET `bin`/`obj`, native builds) in Git checkouts under `~/.t3/worktrees`, `~/.codex/worktrees` and `~/conductor/workspaces` that have been idle for 24 hours, and Docker images and build cache unused for 7 days. It never removes source, uncommitted changes, containers or volumes. Use `status` or `uninstall` in place of `install`, and run `cleanup.sh --dry-run` (`cleanup.ps1 -DryRun`) to preview.
 
-## Retro
+## Wrap up
 
-Review an agent session and suggest evidence-backed improvements to its instructions, tools, navigation, and checks. Adapted from [Matt Pocock's retro](https://github.com/mattpocock/skills/tree/main/skills/engineering/retro), with portable T3 Code, Codex, Claude Code, and Git worktree discovery.
+Close out an agent session: check what is truly outstanding (uncommitted work, open PRs, unanswered decisions, running deploys), recap it with recommended next steps, and offer to resolve, park or discard. Then it cleans up the session's worktree, processes and temp files, keeps anything recoverable in `~/.agents/wrap-up-trash` for 7 days, proposes learnings for `AGENTS.md` or skills, and settles the T3 Code thread. It never archives sessions.
 
-From an up-to-date clone of this repo, install on each computer (Node.js/npm required):
+Trigger it with "wrap up", "settle" or "we done here?". It replaces `retro`, now in [archive/](archive/).
 
-```bash
-npx --yes skills add . --skill retro --agent claude-code codex --global --yes
-```
+## Agent footer
 
-After the change is published to this repository, install without a clone on either computer:
-
-```bash
-npx --yes skills add angularsen/skills --skill retro --agent claude-code codex --global --yes
-```
-
-Rerun the appropriate command to refresh the installed copy; pull the clone first when installing from `.`. Start a fresh provider session if the running client has cached its skill list.
-
-Invoke explicitly with `$retro` in Codex or `/retro` in Claude Code. In T3 Code, use the selected provider's skill invocation; if the UI does not expose it, ask the agent to read the installed `retro/SKILL.md` and run it. For example: “Use $retro on this session” or “Use /retro on the session from yesterday in this worktree.” No T3-specific plugin or command wrapper is needed.
-
-The upstream `writing-for-agents` dependency and relevant skill mechanics are bundled as a reference, which `retro` instructs the agent to read. Only `retro` needs installation. It discovers each repo's conventions rather than requiring particular repo names or documentation files. It proposes changes by default; ask it to implement the recommendations when wanted. Session history stays on the machine/provider host that recorded it and is not synced by installation.
-
-See [upstream and maintenance notes](skills/retro/references/upstream.md) for provenance and the dependency decision.
+Generates the `Agent-*` provenance footer (model, harness, host, session link) for commit messages and PR descriptions in repos without their own convention, in place of `Co-Authored-By`. The script is a copy of the one in my work wiki; `scripts/check-footer-parity.py` checks the code still matches.
 
 ## Slack voice
 
@@ -134,12 +132,13 @@ Agents pick it up when asked to "reply on Slack" or "notify on Slack when deploy
 
 | Skill | Description |
 |-------|-------------|
+| [wrap-up](skills/wrap-up/) | Recap, clean up and settle a finished agent session, with recovery and learnings |
+| [agent-footer](skills/agent-footer/) | Agent-* provenance footer for commits and PRs in repos without their own |
 | [agent-cleanup](skills/agent-cleanup/) | Reclaim CPU and memory from leftover agent sessions, dev servers, tests, and automation helpers |
 | [disk-cleanup](skills/disk-cleanup/) | Free disk from idle agent worktrees, caches and Docker, manually or on a schedule (macOS, Linux, Windows) |
 | [babysit-pr](skills/babysit-pr/) | Coordinate cross-provider PR review, fixes, CI and re-review with a user-controlled completion policy |
 | [clonvex-dev-setup](skills/clonvex-dev-setup/) | Bootstrap a Clerk + Convex project with local and cloud dev modes (framework-agnostic) |
 | [slack-voice](skills/slack-voice/) | Post Slack messages in your voice with an agent/session footer |
-| [retro](skills/retro/) | Review session evidence and recommend improvements; includes its writing guide and T3/Codex/Claude session discovery |
 | [squash-branch](skills/squash-branch/) | Checkpoint, merge main, squash feature/submodule branches and publish with explicit leases |
 | [shy](skills/shy/) | Analyze and resolve Git merge/rebase conflicts with generated 3-way diffs and careful rebase scope checks |
 
