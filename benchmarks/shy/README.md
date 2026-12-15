@@ -1,8 +1,8 @@
 # Shy benchmark
 
-Does the [`shy`](../../skills/shy) skill make agents better at resolving merge and rebase conflicts than a plain "resolve the conflicts" prompt? This harness answers that with headless agent runs on conflicts whose correct resolution is known.
+A harness that measures whether the [`shy`](../../skills/shy) skill makes agents better at resolving merge and rebase conflicts than a plain "resolve the conflicts" prompt, with headless agent runs on conflicts whose correct resolution is known.
 
-Results of the first pass are in [REPORT.md](REPORT.md) and [results/first-pass.json](results/first-pass.json).
+**First pass (96 runs): archive `shy`.** Every run was correct with or without the skill; on the hard tiers it raised nothing-lost by 8 points (the rule needs 15) and made runs 32% slower. Details in [REPORT.md](REPORT.md), aggregates in [results/first-pass.json](results/first-pass.json).
 
 ## What a run is
 
@@ -13,25 +13,29 @@ One run = one case × one arm × one model × one repeat.
    - Claude: `claude -p --model claude-opus-5-5 --effort high --disable-slash-commands`, so neither arm sees installed skills.
    - Codex: `codex exec --model gpt-6.3-astra -c model_reasoning_effort="high"` with an empty `HOME`, so neither arm sees skills in `~/.agents/skills` (Codex's bundled and plugin skills stay, equally for both arms).
    - Both run with approvals and sandbox bypassed inside the throwaway repository.
-3. **Grade** the committed result (or a snapshot of the working tree if the agent did not finish) and save it as a git bundle.
-4. **Judge** twice with a separate model (`claude-sonnet-5-5`, medium effort, no tools) that never sees the arm or the model:
-   - *Nothing lost*: the case's intent checklist and the result: the names of all files changed since the merge base, the full content of the conflicted files, of files that differ from the reference and (up to 60) of every changed file, with long files shown as a diff from the merge base, and for rebases each replayed commit's diff. Every item must be kept.
-   - *Closeness*: `git diff REFERENCE RESULT` over the same files, rated 0-10 for semantic closeness.
+3. **Save** the committed result (or a snapshot of the working tree if the agent did not finish), the reference and the merge base as a git bundle, plus any submodule commits the agent made.
+4. **Grade** from the bundle, in a rebuilt copy of the case (`grade_run`, also used by `regrade`):
+   - *Completed*: the operation finished; for merges the result's parents are exactly the two expected commits.
+   - *Markers*: no conflict start or end marker in any file changed since the merge base.
+   - *Check*: the synthetic case's hidden `check.sh`, or the real case's local build/test command.
+5. **Judge** twice with a separate model (`claude-sonnet-5-5`, medium effort, no tools) that never sees the arm or the model:
+   - *Nothing lost*: the case's numbered intent checklist and the result: the names of all files changed since the merge base, the full content of the conflicted files, of files that differ from the reference and (up to 60) of every changed file, with long files shown as a diff from the merge base, submodule histories, and for rebases each replayed commit's diff. The judge must return exactly one verdict per item, in order; every item must be kept. Runs whose evidence was cut short are flagged `judge_evidence_truncated`.
+   - *Closeness*: `git diff REFERENCE RESULT` over the same files, plus both commit series for rebases and both submodule histories when they differ, rated 0-10 for semantic closeness. Only a run identical to the reference skips the judge and scores 10.
 
 ## Scores
 
 | Score | Synthetic cases | Real cases |
 |---|---|---|
-| **Correct** | operation completed, no conflict markers, and the case's hidden `check.sh` passes | operation completed, no conflict markers, and closeness ≥ 7 (same behaviour as the landed merge with at most minor differences) |
+| **Correct** | completed, no conflict markers, and the case's hidden `check.sh` passes | completed, no conflict markers, and the local build/test command passes (no command configured: completed and no markers) |
 | **Nothing lost** | every checklist item kept (blind judge) | same |
 | **Closeness** | 0-10 against `reference.sh`'s resolution | 0-10 against the merge that actually landed |
 | **Time, tokens** | wall-clock seconds; input/output tokens and cost as the CLI reports them | same |
 
-`shy_used` records whether the shy arm actually generated shy's conflict plan.
+`shy_used` records whether the shy arm actually generated shy's conflict plan. `leak_hits` counts mentions of shy's files or the benchmark's own files in no-skill transcripts; it should be 0.
 
 ## Keep rule
 
-Decided before the first run (see [docs/plan.md](../../docs/plan.md)): `shy` stays only if, on the complex and horrendous tiers, it improves correctness **and** nothing-lost by ≥ 15 points without being slower (median time), **or** it is ≥ 30% faster at equal accuracy (neither score more than 5 points worse). `bench.py report` computes this pooled over both models and per model.
+Decided before the first run (see [docs/plan.md](../../docs/plan.md)): `shy` stays only if, on the complex and horrendous tiers, it improves correctness **and** nothing-lost by ≥ 15 points without being slower (median time), **or** it is ≥ 30% faster at equal accuracy (neither score lower). `bench.py report` computes this pooled over both models and per model, and withholds the verdict when a hard-tier case/model/repeat cell is missing from either arm or a run failed.
 
 ## Cases
 
@@ -61,10 +65,15 @@ cd benchmarks/shy
 python3 bench.py selftest                     # every synthetic case conflicts; reference passes, take-ours/take-theirs fail
 python3 bench.py seed-real                    # once, if you have the private repos (see below)
 python3 bench.py run --out ~/.cache/shy-bench/first-pass --repeats 2 --jobs 4
+python3 bench.py regrade --out ~/.cache/shy-bench/first-pass   # only after changing a check, checklist or judge
 python3 bench.py report --out ~/.cache/shy-bench/first-pass --results results/first-pass.json
 ```
 
-`run` is resumable: finished runs are kept in `<out>/runs/*.json` and skipped; failed runs land in `<out>/errors/` and are retried on the next `run`. Each run's result, reference and merge base are saved as a git bundle in `<out>/bundles/`, so after changing a checklist or the judge, `python3 bench.py judge --out <out> --force [--cases ...]` re-judges without new agent runs. Narrow a run with `--cases`, `--tiers`, `--models opus astra`, `--arms none shy` or `--no-real`. Agent transcripts are in `<out>/logs/`; keep `--out` outside this repo, since logs of real cases contain private code.
+`run` is resumable: finished runs are kept in `<out>/runs/*.json` and skipped; failed runs land in `<out>/errors/` and are retried on the next `run`. Each run's result, reference and merge base are saved as a git bundle in `<out>/bundles/`, so after changing a check, a checklist or the judge, `python3 bench.py regrade --out <out> --force [--cases ...]` grades the runs again without new agent runs. Narrow a run with `--cases`, `--tiers`, `--models opus astra`, `--arms none shy` or `--no-real`. Agent transcripts are in `<out>/logs/`; keep `--out` outside this repo, since logs of real cases contain private code.
+
+### Isolation and its limits
+
+Each run happens in a fresh temp folder with a neutral name. Claude runs with `--disable-slash-commands`, so installed skills are off in both arms; Codex runs with an empty `HOME`, so `~/.agents/skills` is out of reach while `CODEX_HOME` keeps its auth and config. Project-local skills are deleted from real-case checkouts. The agents still run with host filesystem access and approvals bypassed, so a determined agent could read this repo or other clones; `leak_hits` is how a pass checks that the no-skill arm did not. Running each arm in a container with only the fixture mounted would close this.
 
 ### Real-history cases
 
@@ -73,6 +82,10 @@ python3 bench.py report --out ~/.cache/shy-bench/first-pass --results results/fi
 ```json
 { "app": "~/dev/my-app", "backend": "~/dev/my-backend", "wiki": "~/dev/my-wiki" }
 ```
+
+Put each real case's build/test command, run in a clean checkout of the result, in `real/checks.local.json` (git-ignored, since commands name private projects): `{ "<case id>": "<shell command>" }`. `regrade` also runs it on the landed merge once and records that in `<out>/reference-checks.json`, because a landed merge is not always green.
+
+Fixtures, transcripts and bundles stay on the machine that runs them; the agents and the judge still send the code they read to their model providers.
 
 `seed-real` copies just the two parents' history into a bare seed under `~/.cache/shy-bench/seeds/`, so a run cannot find the landed merge. Each run clones the seed, re-merges the parents and hides project-local agent skills (`.agents/skills`, `.claude/skills`, …) from both arms. The landed merge is fetched only after the agent has finished, for grading.
 
@@ -85,7 +98,9 @@ python3 bench.py report --out ~/.cache/shy-bench/first-pass --results results/fi
 - `reference.sh`: run inside the conflicted repo; resolves and completes the operation the intended way.
 - `check.sh`: run in a clean checkout of the result with `RESULT`, `AGENT_REPO`, `RUN_DIR` and `CASE_DIR` set; exits 0 only for a correct resolution. Check behaviour, not text, wherever you can, and keep any project check the agent could edit as a hidden copy in the case folder.
 
-Then run `python3 bench.py selftest <id>`: the case must conflict, the reference must pass, and taking either side wholesale must fail.
+Optionally add `variants/good-*.sh` and `variants/bad-*.sh`: each runs in the repo after `reference.sh` and its edits are amended into the result; `good-` variants (equivalent resolutions) must pass and `bad-` variants (plausible mistakes) must fail.
+
+Then run `python3 bench.py selftest <id>`: the case must conflict, the reference and good variants must pass, and taking either side wholesale or a bad variant must fail.
 
 **Real** — find past merges whose parents conflict when re-merged:
 

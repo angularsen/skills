@@ -1,5 +1,5 @@
 {
-  "about": "Replayed merges from the maintainer's private repositories. Only aliases, SHAs and intent checklists are public; the code stays local. Map each alias to a local clone in real/repos.local.json or SHY_BENCH_REPO_<ALIAS>.",
+  "about": "Replayed merges from the maintainer's private repositories. Only aliases, SHAs and intent checklists are public. Fixtures, transcripts and result bundles are stored only on the machine that runs them, but the agents under test and the judge send the code they read to their model providers. Map each alias to a local clone in real/repos.local.json or SHY_BENCH_REPO_<ALIAS>, and its build/test command in real/checks.local.json.",
   "cases": [
     {
       "id": "real-moderate-docs-union",

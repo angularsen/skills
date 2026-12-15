@@ -4,6 +4,7 @@
   bench.py selftest [case ...]      check that synthetic cases conflict and grade correctly
   bench.py seed-real                prepare local seed repos for the private real-history cases
   bench.py run [options]            run agents, grade and judge each run (resumable)
+  bench.py regrade --out DIR        grade finished runs again from their saved bundles
   bench.py report --out DIR         aggregate run results into results JSON and a Markdown table
 
 See README.md for the case format and how runs are scored.
@@ -31,12 +32,14 @@ REPO_ROOT = HERE.parent.parent
 CASES_DIR = HERE / "cases"
 REAL_MANIFEST = HERE / "real" / "manifest.json"
 REAL_REPOS_LOCAL = HERE / "real" / "repos.local.json"
+REAL_CHECKS_LOCAL = HERE / "real" / "checks.local.json"
 SHY_DIR = REPO_ROOT / "skills" / "shy"
 SEED_ROOT = Path(os.environ.get("SHY_BENCH_SEEDS", Path.home() / ".cache" / "shy-bench" / "seeds"))
 TIERS = ["simple", "moderate", "complex", "horrendous"]
 UPLOAD_PACK = "git -c uploadpack.allowAnySHA1InWant=true upload-pack"
 SKILL_DIRS = re.compile(r"^(\.agents|\.claude|\.codex|\.cursor|\.github)/(skills|commands)/")
 
+ARMS = ["none", "shy"]
 MODELS = {
     "opus": {"provider": "claude", "model": "claude-opus-5-5", "label": "Claude Opus 5.5 (high)"},
     "astra": {"provider": "codex", "model": "gpt-6.3-astra", "label": "Codex gpt-6.3-astra (high)"},
@@ -123,10 +126,16 @@ MARKER_RE = r"^(<<<<<<<|>>>>>>>)( |$)"
 
 
 def has_markers(repo, commit, paths):
-    if not paths:
-        return False
-    res = sh(["git", "-C", str(repo), "grep", "-l", "-E", MARKER_RE, commit, "--", *paths], check=False)
-    return bool(res.stdout.strip())
+    """True if any of paths (as of commit) still holds a conflict start or end marker."""
+    paths = sorted(set(paths))
+    for i in range(0, len(paths), 200):
+        res = sh(["git", "-C", str(repo), "grep", "-l", "-I", "-E", MARKER_RE, commit, "--", *paths[i:i + 200]],
+                 check=False)
+        if res.returncode == 0:
+            return True
+        if res.returncode != 1:
+            raise RuntimeError(f"git grep failed: {res.stderr.strip()}")
+    return False
 
 
 # --------------------------------------------------------------------------- case setup
@@ -252,18 +261,23 @@ def selftest(names):
         if names and case["id"] not in names:
             continue
         verdicts = {}
-        for variant in ("reference", "ours", "theirs"):
-            with tempfile.TemporaryDirectory(prefix="shy-selftest-") as td:
+        extra = sorted(p.stem for p in (Path(case["dir"]) / "variants").glob("*.sh"))
+        for variant in ["reference", "ours", "theirs", *extra]:
+            with tempfile.TemporaryDirectory(prefix="bench-selftest-") as td:
                 run_dir = Path(td)
                 repo = setup_synthetic(case, run_dir)
                 conflicted = unmerged_paths(repo)
                 if not conflicted:
                     verdicts[variant] = "no conflict after setup"
                     continue
-                if variant == "reference":
-                    sh(["bash", str(Path(case["dir"]) / "reference.sh")], cwd=repo)
-                else:
+                if variant in ("ours", "theirs"):
                     naive_resolve(repo, variant)
+                else:
+                    sh(["bash", str(Path(case["dir"]) / "reference.sh")], cwd=repo)
+                if variant in extra:  # a variant edits the reference resolution; amend it into the result
+                    sh(["bash", str(Path(case["dir"]) / "variants" / f"{variant}.sh")], cwd=repo)
+                    git(repo, "add", "-A")
+                    git(repo, "commit", "-q", "--amend", "--no-edit")
                 done = operation_in_progress(repo) is None and not unmerged_paths(repo)
                 result = git(repo, "rev-parse", "HEAD") if done else snapshot_commit(repo)
                 ok, out = run_check(case, repo, result, run_dir)
@@ -272,7 +286,7 @@ def selftest(names):
                           out.strip().splitlines()[-1] if out.strip() else "check failed")
                 ok = ok and done and not markers
                 verdicts[variant] = "pass" if ok else f"fail ({reason[:100]})"
-        good = verdicts["reference"] == "pass" and all(v.startswith("fail") for k, v in verdicts.items() if k != "reference")
+        good = all((v == "pass") == (k == "reference" or k.startswith("good-")) for k, v in verdicts.items())
         failures += not good
         print(f"{'OK ' if good else 'BAD'} {case['id']}: " + "; ".join(f"{k}={v}" for k, v in verdicts.items()))
     return 1 if failures else 0
@@ -305,7 +319,7 @@ def agent_command(model_key, prompt_file, repo):
     m = MODELS[model_key]
     if m["provider"] == "claude":
         # No installed skills or commands in either arm: the shy arm reads the skill from its path.
-        return ["claude", "-p", "--model", m["model"], "--effort", "high", "--output-format", "json",
+        return ["claude", "-p", "--model", m["model"], "--effort", "high", "--output-format", "stream-json", "--verbose",
                 "--dangerously-skip-permissions", "--no-session-persistence", "--disable-slash-commands"]
     return ["codex", "exec", "--model", m["model"], "-c", 'model_reasoning_effort="high"',
             "--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check", "--ephemeral",
@@ -315,9 +329,15 @@ def agent_command(model_key, prompt_file, repo):
 def parse_usage(provider, stdout):
     u = {"input_tokens": None, "output_tokens": None, "cost_usd": None, "turns": None}
     if provider == "claude":
-        try:
-            d = json.loads(stdout.strip().splitlines()[-1])
-        except Exception:
+        d = None
+        for line in stdout.splitlines():
+            try:
+                e = json.loads(line)
+            except Exception:
+                continue
+            if e.get("type") == "result" or "modelUsage" in e:
+                d = e
+        if d is None:
             return u
         inp = out = 0
         for mu in (d.get("modelUsage") or {}).values():
@@ -383,8 +403,8 @@ JUDGE_CHECKLIST = """You are grading the outcome of a git merge conflict resolut
 the resolution must keep. For each checklist item decide whether the result keeps it. Judge only what the \
 material shows; an item that is not visible in the material is not kept.
 
-Reply with JSON only, no prose and no code fence:
-{{"items": [{{"item": "<checklist text>", "kept": true|false, "why": "<one short sentence>"}}]}}
+Reply with JSON only, no prose and no code fence: exactly {n} entries, one per checklist item, in checklist order:
+{{"items": [{{"n": <item number>, "kept": true|false, "why": "<one short sentence>"}}]}}
 
 CHECKLIST:
 {checklist}
@@ -403,6 +423,9 @@ entries, comments and wording that do not change behaviour or meaning:
 10 = equivalent; 7-9 = same behaviour with minor differences; 4-6 = some intent differs or is missing; \
 0-3 = substantially different or broken.
 
+For a rebase, both commit series follow the diff: a different split of changes over commits counts as a \
+difference. For submodules, the history each side's pointer refers to follows the diff.
+
 Reply with JSON only, no prose and no code fence:
 {{"closeness": <0-10 integer>, "equivalent": true|false, "why": "<one or two short sentences>"}}
 
@@ -411,8 +434,8 @@ DIFF:
 """
 
 
-def call_judge(prompt):
-    with tempfile.TemporaryDirectory(prefix="shy-judge-") as td:
+def call_judge(prompt, valid=lambda d: True):
+    with tempfile.TemporaryDirectory(prefix="bench-judge-") as td:
         for attempt in range(3):
             res = sh(["claude", "-p", "--model", JUDGE["model"], "--effort", JUDGE["effort"], "--tools", "",
                       "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
@@ -421,23 +444,49 @@ def call_judge(prompt):
             try:
                 text = json.loads(res.stdout)["result"]
                 text = re.sub(r"^```(json)?|```$", "", text.strip(), flags=re.M).strip()
-                return json.loads(text[text.find("{"): text.rfind("}") + 1])
+                d = json.loads(text[text.find("{"): text.rfind("}") + 1])
+                if valid(d):
+                    return d
             except Exception:
-                time.sleep(5)
+                pass
+            time.sleep(5)
     return None
 
 
-def submodule_notes(repo, base, result):
-    """Describe changed submodule pointers from the agent's submodule checkouts (the bundle lacks their objects)."""
-    notes = []
+def changed_gitlinks(repo, base, result):
+    """(path, sha) of submodule pointers that differ between base and result."""
+    links = []
     for line in git(repo, "diff", "--raw", "--no-abbrev", base, result).splitlines():
         meta, path = line.split("\t", 1)
         fields = meta.split()
-        if fields[1] != "160000" and fields[0] != ":160000":
-            continue
-        sha = fields[3]
-        log = sh(["git", "-C", str(repo / path), "log", "--format=%h %s", "-12", sha], check=False).stdout.strip()
-        notes.append(f"=== submodule {path} points at {sha[:10]}; its history (newest first):\n{log or '(not available)'}\n")
+        if fields[1] == "160000":
+            links.append((path, fields[3]))
+    return links
+
+
+def submodule_source(repo, commit, path):
+    """The local repository a submodule is cloned from, if its URL is a local path."""
+    res = sh(["git", "-C", str(repo), "config", "--blob", f"{commit}:.gitmodules", f"submodule.{path}.url"],
+             check=False)
+    url = res.stdout.strip()
+    if res.returncode != 0 or not url or "://" in url or url.startswith("git@"):
+        return None
+    src = (repo / url).resolve() if url.startswith(".") else Path(url)
+    return src if src.exists() else None
+
+
+def submodule_notes(repo, base, result, label="the result"):
+    """Describe changed submodule pointers from the submodule checkout or its local source repository."""
+    notes = []
+    for path, sha in changed_gitlinks(repo, base, result):
+        log = ""
+        for where in (repo / path, submodule_source(repo, result, path)):
+            if where and where.exists():
+                log = sh(["git", "-C", str(where), "log", "--format=%h %s", "-12", sha], check=False).stdout.strip()
+                if log:
+                    break
+        notes.append(f"=== submodule {path} in {label} points at {sha[:10]}; its history (newest first):\n"
+                     f"{log or '(not available)'}\n")
     return "".join(notes)
 
 
@@ -466,60 +515,157 @@ def judge_material(repo, base, result, conflicted, differs, rebase_onto=None, ex
         log = git(repo, "log", "--reverse", "-p", "--format=--- commit: %s", f"{base}..{result}")
         parts.append(f"\n=== commits on top of {rebase_onto}, oldest first, with their diffs\n{log[:60_000]}\n")
     material = "".join(parts)
+    truncated = len(material) > limit or len(changed) > 60
     if len(material) > limit:
         material = material[:limit] + "\n[... truncated ...]\n"
-    return material, paths
+    return material, paths, truncated
 
 
-JUDGE_VERSION = 2
+GRADE_VERSION = 3
+LEAK_RE = re.compile(r"skills/shy/|analyze-conflict|conflict-plan\.md|generate-conflict-analysis|shy-lib\.sh"
+                     r"|benchmarks/shy|shy-bench|reference\.sh")
 
 
-def judge_run(case, rec, bundle):
-    """Run both blind judges on a run's saved result bundle and update rec in place."""
-    with tempfile.TemporaryDirectory(prefix="shy-judge-repo-") as td:
-        jrepo = Path(td) / "j.git"
-        if case["source"] == "real":
-            sh(["git", "clone", "-q", "--shared", "--bare", str(SEED_ROOT / f"{case['id']}.git"), str(jrepo)])
-        else:
-            sh(["git", "init", "-q", "--bare", str(jrepo)])
-        git(jrepo, "fetch", "-q", "--no-tags", str(bundle), "refs/bench/*:refs/bench/*")
-        base, result, ref = rec["base_sha"], rec["result_sha"], rec["reference_sha"]
-        differs = [p for p in git(jrepo, "diff", "--name-only", ref, result).splitlines() if p]
-        material, paths = judge_material(jrepo, base, result, rec["conflicted"], differs,
-                                         case.get("onto") if case.get("operation") == "rebase" else None,
-                                         rec.get("submodule_notes", ""))
+def real_check_command(case_id):
+    if REAL_CHECKS_LOCAL.exists():
+        return json.loads(REAL_CHECKS_LOCAL.read_text()).get(case_id)
+    return None
 
-        # Blind judge 1: checklist against the result only.
-        checklist = "\n".join(f"- {i}" for i in case["checklist"])
-        verdict = call_judge(JUDGE_CHECKLIST.format(checklist=checklist, material=material))
-        items = (verdict or {}).get("items") or []
-        kept = sum(1 for i in items if i.get("kept") is True)
-        rec["checklist_total"] = len(case["checklist"])
-        rec["checklist_kept"] = kept if verdict else None
-        rec["checklist_verdicts"] = items
-        rec["nothing_lost"] = bool(verdict) and kept == len(case["checklist"]) and not rec["markers_left"]
 
-        # Blind judge 2: closeness to the reference resolution.
-        diff = git(jrepo, "diff", "-U3", "--src-prefix=REFERENCE/", "--dst-prefix=CANDIDATE/", ref, result, "--",
-                   *paths) if paths else ""
-        if not diff.strip():
-            close = {"closeness": 10, "equivalent": True, "why": "identical to the reference"}
-        else:
-            if len(diff) > 150_000:
-                diff = diff[:150_000] + "\n[... truncated ...]\n"
-            close = call_judge(JUDGE_CLOSENESS.format(diff=diff)) or {}
-        rec["closeness"] = close.get("closeness")
-        rec["equivalent"] = close.get("equivalent")
-        rec["closeness_why"] = close.get("why")
+def grading_repo(case, work):
+    """Rebuild a run's starting point (and helper repos) so its bundle can be fetched and graded."""
+    run_dir = work / "run"
+    run_dir.mkdir()
+    if case["source"] == "real":
+        repo = run_dir / "repo"
+        sh(["git", "clone", "-q", "--shared", "--no-checkout", str(SEED_ROOT / f"{case['id']}.git"), str(repo)])
+        return run_dir, repo, case["ours"], case["theirs"]
+    repo = setup_synthetic(case, run_dir)
+    if case.get("operation") == "rebase":
+        return run_dir, repo, None, None
+    return run_dir, repo, git(repo, "rev-parse", "HEAD"), git(repo, "rev-parse", "MERGE_HEAD")
 
-    if case["source"] == "synthetic":
-        rec["correct"] = rec["completed"] and not rec["markers_left"] and rec["check_passed"]
+
+def run_real_check(case, repo, commit, work):
+    """Run the case's local build/test command (real/checks.local.json) on a checkout of commit."""
+    cmd = real_check_command(case["id"])
+    if not cmd:
+        return None, "no local check configured"
+    wt = work / "check"
+    git(repo, "worktree", "add", "-q", "--detach", str(wt), commit)
+    try:
+        res = sh(cmd, cwd=wt, check=False, timeout=1800)
+        ok, out = res.returncode == 0, (res.stdout + res.stderr)[-20000:]
+    except subprocess.TimeoutExpired:
+        ok, out = False, "check timed out"
+    finally:
+        sh(["git", "-C", str(repo), "worktree", "remove", "--force", str(wt)], check=False)
+        shutil.rmtree(wt, ignore_errors=True)
+    return ok, out
+
+
+def commit_series(repo, base, tip):
+    return git(repo, "log", "--reverse", "-p", "--format=--- commit: %s", f"{base}..{tip}")
+
+
+def leak_hits(rec, out_dir):
+    """No-skill runs only: count transcript mentions of shy's files or the benchmark's own files."""
+    if rec["arm"] != "none":
+        return None
+    log = out_dir / "logs" / f"{rec['run_id']}.out"
+    return len(LEAK_RE.findall(log.read_text(errors="replace"))) if log.exists() else None
+
+
+def judge_result(case, rec, repo, base, result, ref, notes, ref_notes):
+    """Both blind judges. Neither sees the arm or the model; the checklist judge never sees the reference."""
+    rebase = case.get("operation") == "rebase"
+    differs = [p for p in git(repo, "diff", "--name-only", ref, result).splitlines() if p]
+    material, paths, truncated = judge_material(repo, base, result, rec["conflicted"], differs,
+                                                case.get("onto") if rebase else None, notes)
+    rec["judge_evidence_truncated"] = truncated
+    n = len(case["checklist"])
+    checklist = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(case["checklist"]))
+    verdict = call_judge(JUDGE_CHECKLIST.format(checklist=checklist, material=material, n=n),
+                         valid=lambda d: len(d.get("items") or []) == n
+                         and all(isinstance(it.get("kept"), bool) and it.get("n") == i + 1
+                                 for i, it in enumerate(d["items"])))
+    if verdict is None:
+        raise RuntimeError("checklist judge did not return one verdict per item")
+    items = verdict["items"]
+    for i, item in enumerate(items):
+        item["item"] = case["checklist"][i]  # verdicts are matched to items by position
+    kept = sum(1 for i in items if i["kept"])
+    rec.update(checklist_total=n, checklist_kept=kept, checklist_verdicts=items,
+               nothing_lost=kept == n and not rec["markers_left"])
+
+    diff = git(repo, "diff", "-U3", "--src-prefix=REFERENCE/", "--dst-prefix=CANDIDATE/", ref, result, "--",
+               *paths) if paths else ""
+    extra = ""
+    if rebase:
+        ref_series, res_series = commit_series(repo, base, ref), commit_series(repo, base, result)
+        if ref_series != res_series:
+            extra += (f"\n=== REFERENCE commits, oldest first\n{ref_series[:40_000]}\n"
+                      f"\n=== CANDIDATE commits, oldest first\n{res_series[:40_000]}\n")
+    if notes != ref_notes.replace("in the reference", "in the result"):
+        extra += "\n" + ref_notes + notes
+    if not diff.strip() and not extra:
+        close = {"closeness": 10, "equivalent": True, "why": "identical to the reference"}
     else:
-        rec["correct"] = (rec["completed"] and not rec["markers_left"]
-                          and rec["closeness"] is not None and rec["closeness"] >= 7)
-    rec["judge_version"] = JUDGE_VERSION
-    if verdict is None or not close:
-        raise RuntimeError("judge did not return parseable JSON")
+        body = (diff[:150_000] + ("\n[... truncated ...]\n" if len(diff) > 150_000 else "")) or "(no file differences)"
+        close = call_judge(JUDGE_CLOSENESS.format(diff=body + extra),
+                           valid=lambda d: isinstance(d.get("closeness"), int) and 0 <= d["closeness"] <= 10)
+        if close is None:
+            raise RuntimeError("closeness judge did not return a 0-10 score")
+    rec.update(closeness=close["closeness"], equivalent=close.get("equivalent"), closeness_why=close.get("why"))
+
+
+def check_summary(ok, out):
+    """One line from a check's output: the first error line of a failure, else the last line."""
+    lines = [l.strip() for l in (out or "").splitlines() if l.strip()]
+    if not lines:
+        return ""
+    errors = [l for l in lines if re.search(r"\berror\b|Error:|FAIL|Assertion", l)] if ok is False else []
+    return (errors[0] if errors else lines[-1])[:300]
+
+
+def grade_run(case, rec, out_dir, ref_checks=None):
+    """Grade a run from its saved bundle: completion, markers, build/test check, then both blind judges."""
+    bundle = out_dir / "bundles" / f"{rec['run_id']}.bundle"
+    work = Path(tempfile.mkdtemp(prefix="bench-grade-"))
+    try:
+        run_dir, repo, ours, theirs = grading_repo(case, work)
+        git(repo, "fetch", "-q", "--no-tags", str(bundle), "refs/bench/*:refs/bench/*")
+        base, result, ref = rec["base_sha"], rec["result_sha"], rec["reference_sha"]
+        for path, _ in changed_gitlinks(repo, base, result):  # submodule commits the agent made itself
+            sub_bundle = bundle.with_name(f"{rec['run_id']}__sub__{path.replace('/', '__')}.bundle")
+            src = submodule_source(repo, result, path)
+            if sub_bundle.exists() and src:
+                git(src, "fetch", "-q", "--no-tags", str(sub_bundle), "refs/bench/sub:refs/bench/agent-sub")
+
+        completed = bool(rec["op_finished"])
+        if completed and case.get("operation", "merge") == "merge":
+            completed = git(repo, "rev-list", "--parents", "-n", "1", result).split()[1:] == [ours, theirs]
+        rec["completed"] = completed
+        changed = [p for p in git(repo, "diff", "--name-only", base, result).splitlines() if p]
+        rec["markers_left"] = has_markers(repo, result, changed + rec["conflicted"])
+
+        if case["source"] == "synthetic":
+            ok, out = run_check(case, repo, result, run_dir)
+        else:
+            ok, out = run_real_check(case, repo, result, work)
+            if ok is not None and ref_checks is not None and case["id"] not in ref_checks:
+                ref_checks[case["id"]] = run_real_check(case, repo, ref, work)[0]
+        rec["check_passed"] = ok
+        rec["check_output_tail"] = check_summary(ok, out)
+        rec["correct"] = completed and not rec["markers_left"] and ok is not False
+
+        notes = submodule_notes(repo, base, result, "the result")
+        ref_notes = submodule_notes(repo, base, ref, "the reference")
+        judge_result(case, rec, repo, base, result, ref, notes, ref_notes)
+        rec["leak_hits"] = leak_hits(rec, out_dir)
+        rec["grade_version"] = GRADE_VERSION
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 # --------------------------------------------------------------------------- one run
@@ -529,7 +675,7 @@ def run_one(case, arm, model_key, rep, out_dir, timeout):
     result_file = out_dir / "runs" / f"{run_id}.json"
     if result_file.exists():
         return json.loads(result_file.read_text())
-    work = Path(tempfile.mkdtemp(prefix="shy-run-"))
+    work = Path(tempfile.mkdtemp(prefix="bench-run-"))
     log_base = out_dir / "logs" / run_id
     bundle = out_dir / "bundles" / f"{run_id}.bundle"
     rec = {"run_id": run_id, "case": case["id"], "tier": case["tier"], "source": case["source"], "arm": arm,
@@ -545,33 +691,20 @@ def run_one(case, arm, model_key, rep, out_dir, timeout):
         if case.get("operation") == "rebase":
             base = git(repo, "rev-parse", case.get("onto", "main"))
         else:
-            theirs = case["theirs"] if case["source"] == "real" else git(repo, "rev-parse", "MERGE_HEAD")
-            base = git(repo, "merge-base", ours, theirs)
+            base = git(repo, "merge-base", ours, git(repo, "rev-parse", "MERGE_HEAD"))
 
         rec.update(run_agent(case, arm, model_key, run_dir, repo, log_base, timeout))
 
-        # Grade the committed result, or a snapshot of the unfinished work.
-        op = operation_in_progress(repo)
-        rec["completed"] = op is None and not unmerged_paths(repo)
-        result = git(repo, "rev-parse", "HEAD") if rec["completed"] else snapshot_commit(repo)
-        if rec["completed"] and case.get("operation", "merge") == "merge":
-            parents = git(repo, "rev-list", "--parents", "-n", "1", result).split()[1:]
-            rec["completed"] = len(parents) == 2 and parents[0] == ours
-        rec["markers_left"] = has_markers(repo, result, conflicted)
-        rec["submodule_notes"] = submodule_notes(repo, base, result)
-
+        # Keep the committed result, or a snapshot of unfinished work, with the reference and merge base.
+        rec["op_finished"] = operation_in_progress(repo) is None and not unmerged_paths(repo)
+        result = git(repo, "rev-parse", "HEAD") if rec["op_finished"] else snapshot_commit(repo)
         if case["source"] == "synthetic":
-            ok, out = run_check(case, repo, result, run_dir)
-            rec["check_passed"] = ok
-            rec["check_output_tail"] = out.strip().splitlines()[-1][:300] if out.strip() else ""
             ref_repo, ref_commit = build_reference(case, work / "ref")
             git(repo, "fetch", "-q", "--no-tags", str(ref_repo), ref_commit)
         else:
             ref_commit = case["merge"]
             git(repo, "fetch", "-q", "--no-tags", f"--upload-pack={UPLOAD_PACK}", str(real_repo_path(case["repo"])),
                 ref_commit)
-
-        # Keep the result so the judges can be rerun without another agent run.
         rec.update(base_sha=base, result_sha=result, reference_sha=ref_commit)
         for name, sha in (("base", base), ("result", result), ("reference", ref_commit)):
             git(repo, "update-ref", f"refs/bench/{name}", sha)
@@ -579,12 +712,21 @@ def run_one(case, arm, model_key, rep, out_dir, timeout):
         not_args = ["--not", case["ours"], case["theirs"]] if case["source"] == "real" else []
         refs = ["refs/bench/result", "refs/bench/reference"] + ([] if not_args else ["refs/bench/base"])
         git(repo, "bundle", "create", "-q", str(bundle), *refs, *not_args)
-
-        judge_run(case, rec, bundle)
+        for path, sha in changed_gitlinks(repo, base, result):
+            sub = repo / path
+            if sh(["git", "-C", str(sub), "cat-file", "-e", f"{sha}^{{commit}}"], check=False).returncode == 0:
+                git(sub, "update-ref", "refs/bench/sub", sha)
+                git(sub, "bundle", "create", "-q", str(bundle.with_name(f"{run_id}__sub__{path.replace('/', '__')}.bundle")),
+                    "refs/bench/sub")
     except Exception as e:  # keep going; the error is recorded for the report
         rec["error"] = str(e)[-2000:]
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    if "error" not in rec:
+        try:
+            grade_run(case, rec, out_dir)
+        except Exception as e:
+            rec["error"] = "grading: " + str(e)[-2000:]
     if "error" not in rec:
         result_file.write_text(json.dumps(rec, indent=2))
         err = out_dir / "errors" / f"{run_id}.json"
@@ -596,24 +738,29 @@ def run_one(case, arm, model_key, rep, out_dir, timeout):
     return rec
 
 
-def cmd_judge(args):
-    """Re-judge finished runs from their saved bundles (e.g. after changing the judge or a checklist)."""
+def cmd_regrade(args):
+    """Grade finished runs again from their saved bundles (after changing a check, checklist or the judge)."""
     out_dir = Path(args.out).expanduser().resolve()
     cases = {c["id"]: c for c in load_cases()}
     files = [p for p in sorted((out_dir / "runs").glob("*.json"))
              if not args.cases or json.loads(p.read_text())["case"] in args.cases]
+    ref_file = out_dir / "reference-checks.json"
+    ref_checks = json.loads(ref_file.read_text()) if ref_file.exists() else {}
 
     def one(p):
         rec = json.loads(p.read_text())
-        if rec.get("judge_version") == JUDGE_VERSION and not args.force:
+        if rec.get("grade_version") == GRADE_VERSION and not args.force:
             return f"skip {rec['run_id']}"
-        judge_run(cases[rec["case"]], rec, out_dir / "bundles" / f"{rec['run_id']}.bundle")
+        rec.setdefault("op_finished", rec.get("completed"))
+        grade_run(cases[rec["case"]], rec, out_dir, ref_checks)
         p.write_text(json.dumps(rec, indent=2))
-        return f"{rec['run_id']}: correct={rec['correct']} nothing_lost={rec['nothing_lost']} close={rec['closeness']}"
+        return (f"{rec['run_id']}: correct={rec['correct']} check={rec['check_passed']} "
+                f"nothing_lost={rec['nothing_lost']} close={rec['closeness']}")
 
     with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
         for line in ex.map(one, files):
             print(line, flush=True)
+    ref_file.write_text(json.dumps(ref_checks, indent=2) + "\n")
 
 
 def cmd_run(args):
@@ -673,21 +820,36 @@ def summarize(rs):
         "mean_output_tokens": mean([r.get("output_tokens") for r in rs]),
         "timeouts": sum(1 for r in rs if r.get("timed_out")),
         "shy_used_pct": pct([r.get("shy_used") for r in rs]),
+        "check_passed_pct": pct([r.get("check_passed") for r in rs]),
+        "runs_with_leak_hits": sum(1 for r in rs if r.get("leak_hits")),
         "total_cost_usd": round(sum(r.get("cost_usd") or 0 for r in rs), 2) or None,
     }
 
 
-def keep_rule(rs):
+def rate(rs, key):
+    return sum(1 for r in rs if r.get(key)) / len(rs)
+
+
+def keep_rule(rs, failed=()):
+    """The pre-registered keep rule. Withheld unless every hard-tier case/model/repeat cell exists in both arms."""
     hard = [r for r in rs if r["tier"] in ("complex", "horrendous")]
-    none = summarize([r for r in hard if r["arm"] == "none"])
-    shy = summarize([r for r in hard if r["arm"] == "shy"])
-    if not none["runs"] or not shy["runs"]:
-        return {"verdict": "insufficient data"}
-    d_correct = shy["correct_pct"] - none["correct_pct"]
-    d_lost = shy["nothing_lost_pct"] - none["nothing_lost_pct"]
-    speedup = 1 - shy["median_seconds"] / none["median_seconds"]
-    accuracy_gain = d_correct >= 15 and d_lost >= 15 and shy["median_seconds"] <= none["median_seconds"]
-    faster_equal = speedup >= 0.30 and d_correct >= -5 and d_lost >= -5
+    cells = {arm: {(r["case"], r["model"], r["repeat"]) for r in hard if r["arm"] == arm} for arm in ARMS}
+    failed_hard = [f for f in failed if f.get("tier") in ("complex", "horrendous")]
+    if not hard or cells["none"] != cells["shy"] or failed_hard:
+        return {"verdict": "withheld: unmatched or failed runs",
+                "only_none": sorted(map(list, cells["none"] - cells["shy"])),
+                "only_shy": sorted(map(list, cells["shy"] - cells["none"])),
+                "failed": [f.get("run_id") for f in failed_hard]}
+    rn = [r for r in hard if r["arm"] == "none"]
+    rsy = [r for r in hard if r["arm"] == "shy"]
+    none, shy = summarize(rn), summarize(rsy)
+    d_correct = 100 * (rate(rsy, "correct") - rate(rn, "correct"))
+    d_lost = 100 * (rate(rsy, "nothing_lost") - rate(rn, "nothing_lost"))
+    t_none = statistics.median(r["seconds"] for r in rn)
+    t_shy = statistics.median(r["seconds"] for r in rsy)
+    speedup = 1 - t_shy / t_none
+    accuracy_gain = d_correct >= 15 and d_lost >= 15 and t_shy <= t_none
+    faster_equal = speedup >= 0.30 and d_correct >= 0 and d_lost >= 0
     return {
         "scope": "complex + horrendous tiers, both models pooled",
         "none": none, "shy": shy,
@@ -697,14 +859,16 @@ def keep_rule(rs):
         "rule_a_accuracy_gain_without_slowdown": accuracy_gain,
         "rule_b_30pct_faster_at_equal_accuracy": faster_equal,
         "verdict": "keep" if (accuracy_gain or faster_equal) else "archive",
-        "equal_accuracy_means": "neither correctness nor nothing-lost drops by more than 5 points",
+        "equal_accuracy_means": "neither correctness nor nothing-lost is lower than without shy",
     }
 
 
 def cmd_report(args):
     out_dir = Path(args.out).expanduser().resolve()
     rs = [json.loads(p.read_text()) for p in sorted((out_dir / "runs").glob("*.json"))]
-    errors = len(list((out_dir / "errors").glob("*.json"))) if (out_dir / "errors").exists() else 0
+    failed = [json.loads(p.read_text()) for p in sorted((out_dir / "errors").glob("*.json"))] \
+        if (out_dir / "errors").exists() else []
+    errors = len(failed)
     cases = {c["id"]: c for c in load_cases()}
     groups = {}
     for r in rs:
@@ -731,8 +895,11 @@ def cmd_report(args):
                          "closeness_mean": mean([r.get("closeness") for r in v]),
                          "median_seconds": median([r.get("seconds") for r in v])}
                      for k, v in sorted(per_case.items())},
-        "keep_rule": keep_rule(rs),
-        "keep_rule_per_model": {m: keep_rule([r for r in rs if r["model"] == m]) for m in MODELS},
+        "real_reference_passes_local_check": json.loads((out_dir / "reference-checks.json").read_text())
+        if (out_dir / "reference-checks.json").exists() else {},
+        "keep_rule": keep_rule(rs, failed),
+        "keep_rule_per_model": {m: keep_rule([r for r in rs if r["model"] == m], [f for f in failed if f.get("model") == m])
+                                for m in MODELS},
     }
     dest = Path(args.results).resolve() if args.results else out_dir / "results.json"
     dest.write_text(json.dumps(results, indent=2) + "\n")
@@ -764,18 +931,18 @@ def main():
     rn = sub.add_parser("run")
     rn.add_argument("--out", required=True, help="folder for run results and logs (outside this repo)")
     rn.add_argument("--models", nargs="+", default=list(MODELS), choices=list(MODELS))
-    rn.add_argument("--arms", nargs="+", default=["none", "shy"], choices=["none", "shy"])
+    rn.add_argument("--arms", nargs="+", default=ARMS, choices=ARMS)
     rn.add_argument("--repeats", type=int, default=2)
     rn.add_argument("--jobs", type=int, default=4)
     rn.add_argument("--timeout", type=int, default=1800, help="seconds per agent run")
     rn.add_argument("--cases", nargs="*")
     rn.add_argument("--tiers", nargs="*", choices=TIERS)
     rn.add_argument("--no-real", action="store_true", help="skip the private real-history cases")
-    jd = sub.add_parser("judge", help="re-judge finished runs from their saved result bundles")
+    jd = sub.add_parser("regrade", help="grade finished runs again from their saved result bundles")
     jd.add_argument("--out", required=True)
     jd.add_argument("--cases", nargs="*")
     jd.add_argument("--jobs", type=int, default=4)
-    jd.add_argument("--force", action="store_true", help="re-judge runs already judged by the current judge")
+    jd.add_argument("--force", action="store_true", help="regrade runs already graded by the current grader")
     rp = sub.add_parser("report")
     rp.add_argument("--out", required=True)
     rp.add_argument("--results", help="where to write the aggregate results JSON")
@@ -786,8 +953,8 @@ def main():
         seed_real()
     if args.cmd == "run":
         cmd_run(args)
-    if args.cmd == "judge":
-        cmd_judge(args)
+    if args.cmd == "regrade":
+        cmd_regrade(args)
     if args.cmd == "report":
         cmd_report(args)
 

@@ -7,9 +7,12 @@ M=Shop.Data/Migrations
 for f in 20261001090000_Initial 20261103083000_AddInvoicesAndDisplayName 20261105101500_RenameNameAddEmail; do
   test -f "$M/$f.cs" && test -f "$M/$f.Designer.cs" || { echo "migration $f missing"; exit 1; }
 done
-grep -q 'RenameColumn(name: "Name", table: "Customers", newName: "FullName")' "$M/20261105101500_RenameNameAddEmail.cs"
 python3 - <<'PY'
 import re
+mig = re.sub(r"\s+", " ", open("Shop.Data/Migrations/20261105101500_RenameNameAddEmail.cs").read())
+up = mig.split("void Down")[0]
+assert re.search(r'RenameColumn\( ?name: ?"Name", ?table: ?"Customers", ?newName: ?"FullName" ?\)', up), "rename migration lost RenameColumn"
+assert re.search(r'AddColumn<string>\( ?name: ?"Email", ?table: ?"Customers"', up), "rename migration lost AddColumn Email"
 c = open("Shop.Data/Models/Customer.cs").read()
 props = set(re.findall(r"public [\w<>?]+ (\w+) \{ get; set; \}", c))
 assert props == {"Id", "DisplayName", "Email", "FullName", "Invoices"}, props
