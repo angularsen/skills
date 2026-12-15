@@ -209,7 +209,7 @@ def installed_skills() -> set[str]:
     names = set()
     for d in (Path.home() / ".agents" / "skills", Path.home() / ".claude" / "skills"):
         if d.is_dir():
-            names.update(p.name for p in d.iterdir() if (p / "SKILL.md").exists())
+            names.update(p.name for p in d.iterdir() if VALID_NAME.match(p.name) and (p / "SKILL.md").exists())
     return names
 
 
@@ -222,12 +222,16 @@ def read_snapshot(path: Path):
     m = SNAPSHOT_FILE.match(path.name)
     if not m:
         return None
+    def no_duplicates(pairs):
+        if len({k for k, _ in pairs}) != len(pairs):
+            raise ValueError("duplicate key")
+        return dict(pairs)
     try:
-        d = json.loads(path.read_text(encoding="utf-8"))
-        dt.date.fromisoformat(m.group(1))
-        dt.date.fromisoformat(d["since"])
-        dt.date.fromisoformat(d["until"])
-    except (OSError, ValueError, KeyError, TypeError):
+        d = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=no_duplicates)
+        last = dt.date.fromisoformat(m.group(1))
+        if not (dt.date.fromisoformat(d["since"]) < dt.date.fromisoformat(d["until"]) == last + dt.timedelta(days=1)):
+            return None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
     def counts(x, keys=None):
@@ -343,18 +347,26 @@ def private_repo(repo: str) -> bool:
     return True
 
 
+def verify_clone(out: Path, repo: str, url_re) -> bool:
+    """`out` is its own repository root and every fetch and push URL of origin is `repo` on GitHub."""
+    top = git(out, "rev-parse", "--show-toplevel")
+    fetch = git(out, "remote", "get-url", "--all", "origin")
+    push = git(out, "remote", "get-url", "--push", "--all", "origin")
+    ok = (all(r.returncode == 0 for r in (top, fetch, push))
+          and Path(top.stdout.strip()).resolve() == out.resolve()
+          and fetch.stdout.split() and push.stdout.split()
+          and all(url_re.match(u) for u in fetch.stdout.split() + push.stdout.split()))
+    if not ok:
+        print(f"not published: {out} is not a clone of {repo}", file=sys.stderr)
+    return bool(ok)
+
+
 def ensure_clone(out: Path, repo: str) -> bool:
     """Make `out` the clone of `repo` (its own root, origin = repo), keeping snapshots already there."""
     url_re = re.compile(r"^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)" + re.escape(repo)
                         + r"(\.git)?/?$", re.I)
     if (out / ".git").exists():
-        top = git(out, "rev-parse", "--show-toplevel").stdout.strip()
-        urls = (git(out, "remote", "get-url", "--all", "origin").stdout.split()
-                + git(out, "remote", "get-url", "--push", "--all", "origin").stdout.split())
-        if not top or Path(top).resolve() != out.resolve() or not urls or not all(url_re.match(u) for u in urls):
-            print(f"not published: {out} is not a clone of {repo}", file=sys.stderr)
-            return False
-        return True
+        return verify_clone(out, repo, url_re)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".metrics-clone-", dir=out.parent))
     done = False
@@ -380,7 +392,7 @@ def ensure_clone(out: Path, repo: str) -> bool:
                 (tmp / "before").rename(out)  # put the original back
             raise
         done = True
-        return True
+        return verify_clone(out, repo, url_re)
     finally:
         # Keep the temporary folder whenever it may hold the only copy of the original files.
         if done or not (tmp / "before").exists():
@@ -416,7 +428,12 @@ def publish(out: Path, repo: str) -> int:
             raise RuntimeError("HEAD is detached; check out the default branch")
         if git(out, "diff", "--cached", "--quiet").returncode != 0:
             raise RuntimeError("the clone has staged changes this script did not make")
-        pending = sorted(p.name for p in out.glob("*.json") if read_snapshot(p))
+        pending = []
+        for p in sorted(out.glob("*.json")):
+            d = read_snapshot(p)
+            if d:  # publish the validated data, not whatever bytes the file holds
+                write_atomic(p, json.dumps(d, indent=2) + "\n")
+                pending.append(p.name)
         if pending:
             git(out, "add", "--", *pending, check=True)
         new = git(out, "diff", "--cached", "--name-only").stdout.split()

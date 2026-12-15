@@ -33,8 +33,9 @@ def claude_skill(name):
             "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": name}}]}}
 
 
-def snap_text(machine="pc", **extra):
-    d = {"schema": 1, "machine": machine, "since": "2026-12-01", "until": "2026-12-15", "timezone": "UTC",
+def snap_text(last="2026-12-14", machine="pc", **extra):
+    until = (dt.date.fromisoformat(last) + dt.timedelta(days=1)).isoformat()
+    d = {"schema": 1, "machine": machine, "since": "2026-11-01", "until": until, "timezone": "UTC",
          "sessions": {"claude": 1}, "user_messages": {"codex": 2},
          "skills": {"review": {"invocations": 1, "sessions": 1, "by": {"tool": 1}}},
          "used_together": {}, "unused_installed": ["ship"], "phrases": {"shorter": 1},
@@ -123,11 +124,20 @@ class SnapshotTests(unittest.TestCase):
     def test_invalid_files_do_not_steer_the_schedule(self):
         (self.out / "2026-12-14-pc.json").write_text('{"until": "2026-12-15", "note": "hello"}')
         self.assertIsNone(su.read_snapshot(self.out / "2026-12-14-pc.json"))
-        (self.out / "2026-12-13-pc.json").write_text(snap_text(note="hello"))
+        (self.out / "2026-12-13-pc.json").write_text(snap_text("2026-12-13", note="hello"))
         self.assertIsNone(su.read_snapshot(self.out / "2026-12-13-pc.json"))
         self.run_snap(until="2026-12-16", if_due=14)
         self.assertTrue((self.out / "2026-12-15-pc.json").exists())
         self.assertIsNotNone(su.read_snapshot(self.out / "2026-12-15-pc.json"))
+
+    def test_duplicate_keys_and_inconsistent_dates_rejected(self):
+        dup = snap_text()[:-1] + ', "phrases": {"shorter": 1}}'
+        (self.out / "2026-12-14-pc.json").write_text(dup.replace('"phrases": {"shorter": 1}', '"phrases": "a message"', 1))
+        self.assertIsNone(su.read_snapshot(self.out / "2026-12-14-pc.json"))
+        (self.out / "2026-12-13-pc.json").write_text(snap_text("2026-12-13", until="2027-01-01"))
+        self.assertIsNone(su.read_snapshot(self.out / "2026-12-13-pc.json"))
+        (self.out / "2026-12-14-pc.json").write_text(snap_text("2026-12-14"))
+        self.assertIsNotNone(su.read_snapshot(self.out / "2026-12-14-pc.json"))
 
     def test_not_due_includes_same_day_snapshot(self):
         self.run_snap(until="2026-12-16")
@@ -148,7 +158,7 @@ class PublishTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(seed), *c], check=True, capture_output=True)
         self.out = self.tmp / "metrics"
         self.out.mkdir()
-        (self.out / "2026-12-01-pc.json").write_text(snap_text())
+        (self.out / "2026-12-01-pc.json").write_text(snap_text("2026-12-01"))
         real_run = subprocess.run
 
         def fake_run(cmd, *args, **kw):  # clone the local bare repo instead of GitHub
@@ -167,7 +177,8 @@ class PublishTests(unittest.TestCase):
         return r.stdout.split()
 
     def test_first_publish_clones_and_keeps_local_snapshots(self):
-        self.assertTrue(su.ensure_clone(self.out, "o/m"))
+        with mock.patch.object(su, "verify_clone", return_value=True):  # the test clone's origin is a local path
+            self.assertTrue(su.ensure_clone(self.out, "o/m"))
         self.assertTrue((self.out / ".git").exists())
         self.assertEqual(sorted(p.name for p in self.out.iterdir() if p.name != ".git"),
                          ["2026-12-01-pc.json", "README.md"])
@@ -175,11 +186,11 @@ class PublishTests(unittest.TestCase):
     def test_publish_pushes_all_pending_snapshots(self):
         self._as_clone(self.out)
         self.assertEqual(su.publish(self.out, "o/m"), 0)
-        (self.out / "2026-12-15-pc.json").write_text(snap_text())
-        (self.out / "2026-12-29-pc.json").write_text(snap_text())
+        (self.out / "2026-12-15-pc.json").write_text(snap_text("2026-12-15"))
+        (self.out / "2026-12-29-pc.json").write_text(snap_text("2026-12-29"))
         (self.out / "notes.json").write_text('{"text": "a private message"}')
         (self.out / "2026-12-30-pc.json").write_text('{"text": "a private message"}')
-        (self.out / "2026-12-31-pc.json").write_text(snap_text(text="a private message"))
+        (self.out / "2026-12-31-pc.json").write_text(snap_text("2026-12-31", text="a private message"))
         self.assertEqual(su.publish(self.out, "o/m"), 0)
         self.assertEqual(sorted(f for f in self.remote_files() if f.endswith(".json")),
                          ["2026-12-01-pc.json", "2026-12-15-pc.json", "2026-12-29-pc.json"])
@@ -196,10 +207,10 @@ class PublishTests(unittest.TestCase):
 
     def test_clash_on_first_clone_keeps_every_local_file(self):
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.tmp / "s2")], check=True, capture_output=True)
-        (self.tmp / "s2" / "2026-12-15-pc.json").write_text(snap_text())
+        (self.tmp / "s2" / "2026-12-15-pc.json").write_text(snap_text("2026-12-15"))
         for c in (["add", "."], ["commit", "-q", "-m", "x"], ["push", "-q", "origin", "HEAD:main"]):
             subprocess.run(["git", "-C", str(self.tmp / "s2"), *c], check=True, capture_output=True)
-        (self.out / "2026-12-15-pc.json").write_text(snap_text())
+        (self.out / "2026-12-15-pc.json").write_text(snap_text("2026-12-15"))
         self.assertFalse(su.ensure_clone(self.out, "o/m"))
         self.assertEqual(sorted(p.name for p in self.out.iterdir()), ["2026-12-01-pc.json", "2026-12-15-pc.json"])
 
