@@ -524,7 +524,7 @@ def judge_material(repo, base, result, conflicted, differs, rebase_onto=None, ex
 
 
 GRADE_VERSION = 4
-LEAK_RE = re.compile(r"skills/shy/|analyze-conflict|conflict-plan\.md|generate-conflict-analysis|shy-lib\.sh"
+LEAK_RE = re.compile(r"(?:skills|archive)[/\\]shy[/\\]|analyze-conflict|conflict-plan\.md|generate-conflict-analysis|shy-lib\.sh"
                      r"|benchmarks/shy|shy-bench|reference\.sh")
 
 
