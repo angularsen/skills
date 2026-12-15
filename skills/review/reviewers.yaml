@@ -1,0 +1,191 @@
+# Reviewer models, ranked for independent code review. Read by the review and council skills.
+# Override per machine with ~/.config/agent-skills/reviewers.yaml (same shape; replaces this file).
+#
+# rank: 1 = best overall reviewer; pick the highest-ranked available model from another provider.
+# tags: security, reasoning, ui-ux, 2d-3d, fast, large-diff (conflicts: pending the shy benchmark).
+# efforts: default for ordinary changes, deep for large or risky ones and for council seats.
+#
+# Refresh: ask an agent to research current benchmarks and sentiment and propose a diff to this file;
+# review it like code. Evidence caveats as of this update:
+# - No benchmark reviews the same PRs with all of these models. CodeRabbit tested each model on its own PR set;
+#   Qodo did not test 6.2/6.3 or Fable 5.2.
+# - Higher effort raises recall and lowers precision (Qodo); max effort did not beat high (arXiv 2611.33639).
+# - Claude reviewers are lenient but precise; GPT and Gemini are stricter with more false alarms. A reviewer from
+#   the other family is the point.
+updated: 2026-12-15
+
+models:
+  - id: claude-fable-5-2
+    provider: anthropic
+    harness: claude
+    rank: 1
+    tags: [reasoning, large-diff, ui-ux, 2d-3d]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Highest CodeRabbit recall (78-82%) at 31-36% precision; SWE-bench Pro 93%; WebDev #3, 3D #2. Slow and expensive.
+    sources: [coderabbit-6.3, benchlm-fable52, arena-webdev, arena-3d]
+
+  - id: gpt-6.3-astra
+    provider: openai
+    harness: codex
+    rank: 2
+    tags: [reasoning, security, ui-ux, 2d-3d, fast]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Released 2026-12-11, little evidence yet. CodeRabbit (medium effort) recall 69%, precision 32% (6.2-astra 12%), fewer nits, 5.5 min per review; WebDev #1, 3D #1.
+    sources: [coderabbit-6.3, flaviocopes, arena-webdev, arena-3d, tnw-syscard]
+
+  - id: claude-opus-5-5
+    provider: anthropic
+    harness: claude
+    rank: 3
+    tags: [ui-ux, 2d-3d]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Best Qodo F1 (57%, precision 60%) and highest CodeRabbit precision (36-39%) with lower recall (63%); lenient as a gate.
+    sources: [qodo-oct, coderabbit-6.3, arxiv-2611.33639]
+
+  - id: gpt-6.2-sol
+    provider: openai
+    harness: codex
+    rank: 4
+    tags: [2d-3d]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: CodeRabbit recall 73-74%, precision 26-33%, 7.8 min per review; 3D #4. The reviewer used for most reviews before this file.
+    sources: [coderabbit-6.3, arena-3d]
+
+  - id: claude-sonnet-5-5
+    provider: anthropic
+    harness: claude
+    rank: 5
+    tags: [fast, ui-ux]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Qodo F1 ~52-55% at a third of Opus's cost; WebDev #5.
+    sources: [qodo-oct, arena-webdev]
+
+  - id: claude-fable-5-1
+    provider: anthropic
+    harness: claude
+    rank: 6
+    tags: [reasoning]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Superseded by 5.2; slower and pricier than Opus 5.5 for slightly lower Qodo F1 (53.5%). Fallback only.
+    sources: [qodo-oct]
+
+  - id: gpt-6.2-astra
+    provider: openai
+    harness: codex
+    rank: 7
+    tags: [security]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Noisy; CodeRabbit precision 12% (589 comments, 215 nits) despite 70% recall. Superseded by 6.3.
+    sources: [coderabbit-6.3]
+
+  - id: gpt-6-astra
+    provider: openai
+    harness: codex
+    rank: 8
+    tags: [reasoning]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Qodo F1 47%; two generations behind.
+    sources: [qodo-oct]
+
+  - id: gpt-6.1-sol
+    provider: openai
+    harness: codex
+    rank: 9
+    tags: []
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: No code-review benchmark found; WebDev #10.
+    sources: [arena-webdev]
+
+  - id: gpt-6-luna
+    provider: openai
+    harness: codex
+    rank: 10
+    tags: [fast]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Cheap first pass; Qodo precision 67% but recall 31%.
+    sources: [qodo-oct]
+
+  - id: gpt-6.1-terra
+    provider: openai
+    harness: codex
+    rank: 11
+    tags: [fast]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: Mid-tier; no code-review data.
+    sources: [openai-terra]
+
+  - id: claude-haiku-5-5
+    provider: anthropic
+    harness: claude
+    rank: 12
+    tags: [fast]
+    efforts: {default: high, deep: xhigh}
+    available: true
+    notes: No code-review data.
+    sources: []
+
+  # Gemini is not installed. Ranks are provisional: re-rank when it is.
+  - id: gemini-4-carbon
+    provider: google
+    harness: gemini
+    rank: 5
+    tags: [reasoning]
+    efforts: {default: high, deep: high}
+    available: false
+    notes: Text Arena #1, WebDev #7; no code-review data.
+    sources: [arena-text, arena-webdev]
+
+  - id: gemini-4-neon
+    provider: google
+    harness: gemini
+    rank: 6
+    tags: [security, reasoning, fast]
+    efforts: {default: high, deep: xhigh}
+    available: false
+    notes: Strict gate (accepted 10% of wrong patches, rejected 33% of correct ones); vendor security scores unverified.
+    sources: [arxiv-2611.33639, officechai]
+
+  - id: gemini-4-argon
+    provider: google
+    harness: gemini
+    rank: 8
+    tags: [security]
+    efforts: {default: high, deep: high}
+    available: false
+    notes: Text Arena #2, CyberBench 78%; no code-review data.
+    sources: [arena-text, vals-cyber]
+
+  - id: gemini-4-hydrogen
+    provider: google
+    harness: gemini
+    rank: 12
+    tags: [fast]
+    efforts: {default: high, deep: xhigh}
+    available: false
+    notes: Flash tier; no benchmarks found.
+    sources: []
+
+sources:
+  coderabbit-6.3: https://coderabbit.ai/blog/gpt-6-3-astra-code-review (2026-12-11)
+  flaviocopes: https://flaviocopes.com/gpt-6-3-astra/ (2026-12-11)
+  tnw-syscard: https://thenextweb.com/news/openai-gpt-6-3-astra-system-card-chrome-exploits (2026-12)
+  qodo-oct: https://www.qodo.ai/blog/which-llm-should-review-your-code/ (2026-10-12)
+  arxiv-2611.33639: https://arxiv.org/abs/2611.33639 (v2 2026-12-08)
+  arena-webdev: https://arena.ai/leaderboard/code/webdev (2026-12-13)
+  arena-3d: https://arena.ai/leaderboard/code/3d (2026-12-13)
+  arena-text: https://arena.ai/leaderboard/text (2026-11-22)
+  benchlm-fable52: https://benchlm.ai/models/claude-fable-5.2 (2026-12-09)
+  vals-cyber: https://vals.ai/benchmarks/cyber (2026-12-03)
+  officechai: https://officechai.com/ai/gemini-4-neon-benchmarks/ (2026-11-19)
+  openai-terra: https://openai.com/index/introducing-gpt-6-1-terra/ (2026-10)

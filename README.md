@@ -36,22 +36,6 @@ npx skills add angularsen/skills --skill shy --agent claude-code codex --global
 
 Adjust `--agent` for the tools you use, such as adding `cursor`. The Skills CLI also supports `--agent '*'`, but that installs to every known agent layout and is usually more than a project needs.
 
-Install Babysit PR globally for Codex and Claude Code on each machine:
-
-```bash
-npx skills add angularsen/skills --skill babysit-pr --agent claude-code codex --global --yes
-```
-
-Invoke with `$babysit-pr` in Codex, `/babysit-pr` in Claude Code, or ask “babysit these PRs.” It infers PRs from the session or accepts URLs, coordinates an independent reviewer from the other provider, addresses feedback and CI, and defaults to handing the result back for user re-review. Auto-complete requires your authorization.
-
-The reviewer helper needs Node.js and the selected reviewer CLI (`codex` or `claude`) installed and authenticated on that machine. GitHub/Azure access uses the author's existing tools or authenticated CLI. Paths and frontier model IDs are resolved on the host; no machine-specific configuration or credentials ship with the skill. The installed Claude skill provides its own slash command, so no extra command wrapper is needed.
-
-Update the installed copy later with:
-
-```bash
-npx skills update babysit-pr --global --yes
-```
-
 Claude Code can invoke installed skills directly with `/shy`. The older `/shy:resolve`, `/shy:analyze`, and `/shy:reset` command wrappers are Claude-specific and are not installed by `skills.sh`. To install those optional wrappers from a local clone:
 
 ```bash
@@ -64,15 +48,17 @@ bash scripts/install-claude-shy-commands.sh --user
 .\scripts\install-claude-shy-commands.ps1 -User
 ```
 
-## Squash branch
+## Ship, review and babysit
 
-Install globally:
+The PR workflow, from finished work to merged:
 
-```bash
-npx skills add angularsen/skills --skill squash-branch --agent claude-code codex --global --yes
-```
+- **ship**: commit, review, open the PR, babysit, merge, report back (optionally on Slack) and wrap up. Merges by default ("full send"); say "full stop" to get it handed back instead. Stops only for decisions that need you, and posts before/after screenshots for UI changes.
+- **review**: one independent reviewer from the other provider, picked from [reviewers.yaml](skills/review/reviewers.yaml), in up to 3 rounds (5 for risky changes) with a findings ledger. The budget running out is never approval.
+- **council**: several reviewers in parallel, chosen for their strengths, for "council" or risky changes.
+- **babysit-pr**: comments, bots, CI, conflicts and merge for existing PRs, waiting on PR events instead of polling.
+- **sync-pr**: brings a PR up to date with its base and judges whether it still makes sense (continue, rework, close or decide). It also squashes on request, replacing `squash-branch` (archived).
 
-Invoke with `$squash-branch` in Codex, `/squash-branch` in Claude Code, or ask to “merge latest main and squash this feature branch.” It checkpoints and integrates changed submodule branches too, preserves recovery refs, and checks protected branches before an authorized force-with-lease push. Requires Git and authenticated remote access to publish. Host metadata checks are reserved for unclear default branches or conflicting protection information.
+The review helper needs Node.js and the reviewer's CLI (`codex` or `claude`) installed and signed in. Override the model ranking per machine with `~/.config/agent-skills/reviewers.yaml`.
 
 ## Agent cleanup
 
@@ -136,10 +122,13 @@ Agents pick it up when asked to "reply on Slack" or "notify on Slack when deploy
 | [agent-footer](skills/agent-footer/) | Agent-* provenance footer for commits and PRs in repos without their own |
 | [agent-cleanup](skills/agent-cleanup/) | Reclaim CPU and memory from leftover agent sessions, dev servers, tests, and automation helpers |
 | [disk-cleanup](skills/disk-cleanup/) | Free disk from idle agent worktrees, caches and Docker, manually or on a schedule (macOS, Linux, Windows) |
-| [babysit-pr](skills/babysit-pr/) | Coordinate cross-provider PR review, fixes, CI and re-review with a user-controlled completion policy |
+| [ship](skills/ship/) | Commit, review, PR, babysit, merge and report back, asking only for real decisions |
+| [review](skills/review/) | Independent cross-provider review loop with a round budget and findings ledger |
+| [council](skills/council/) | Several reviewer models in parallel for a thorough review |
+| [babysit-pr](skills/babysit-pr/) | Drive existing PRs through comments, CI and conflicts to a squash merge |
+| [sync-pr](skills/sync-pr/) | Update a PR with its base and check it still makes sense; squash on request |
 | [clonvex-dev-setup](skills/clonvex-dev-setup/) | Bootstrap a Clerk + Convex project with local and cloud dev modes (framework-agnostic) |
 | [slack-voice](skills/slack-voice/) | Post Slack messages in your voice with an agent/session footer |
-| [squash-branch](skills/squash-branch/) | Checkpoint, merge main, squash feature/submodule branches and publish with explicit leases |
 | [shy](skills/shy/) | Analyze and resolve Git merge/rebase conflicts with generated 3-way diffs and careful rebase scope checks |
 
 ## Creating Skills

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, symlinkSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildArgs, readEvents, run } from './reviewer.mjs';
@@ -59,4 +61,14 @@ test('Claude results and session IDs survive a real subprocess; failed turns ret
   assert.equal(existsSync(join(session, 'active.lock')), false);
   writeFileSync(join(session, 'active.lock'), 'another run');
   await assert.rejects(run(input, session), /locked/);
+});
+
+test('runs when invoked through a symlinked install', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'reviewer-link-'));
+  const link = join(dir, 'reviewer.mjs');
+  symlinkSync(fileURLToPath(new URL('./reviewer.mjs', import.meta.url)), link);
+  let output = '';
+  try { execFileSync(process.execPath, [link], { stdio: 'pipe' }); }
+  catch (error) { output = String(error.stderr); }
+  assert.match(output, /Usage: node reviewer.mjs/);
 });

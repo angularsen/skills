@@ -1,10 +1,10 @@
 # CLI handoff
 
-`scripts/reviewer.mjs` runs one reviewer turn, captures the response and saves its session ID. Author orchestrates PR writes, fixes, waiting and completion.
+`scripts/reviewer.mjs` (in the `review` skill) runs one reviewer turn, captures the response and saves its session ID. The author orchestrates fixes, PR writes, waiting and completion.
 
-Check installed `codex exec --help` / `codex exec resume --help` or `claude --help` on a new host. Discover an available frontier model; pass medium/high explicitly. Reuse normal CLI authentication; never copy credentials into briefs.
+Check installed `codex exec --help` / `codex exec resume --help` or `claude --help` on a new host. Use the model picked from `reviewers.yaml`; pass its effort (medium, high or xhigh) explicitly. Reuse normal CLI authentication; never copy credentials into briefs.
 
-Prepare isolated reviewer checkouts and a persistent local session directory outside tracked source. Request uses absolute paths and a discovered model ID:
+Prepare isolated reviewer checkouts and a persistent local session directory outside tracked source. Request uses absolute paths and a discovered model ID. `provider` is the model's `harness` from `reviewers.yaml` (`codex` or `claude`), not its `provider`; other harnesses (such as `gemini`) are not supported by the helper yet, so skip those models.
 
 ```json
 {
