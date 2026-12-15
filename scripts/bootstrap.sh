@@ -69,15 +69,13 @@ install_skills() {
 
 remove_archived() {
   say "Removing archived skills"
-  local dir name any=0
-  for dir in "$ROOT"/archive/*/; do
-    [ -f "$dir/SKILL.md" ] || continue
-    name=$(basename "$dir")
-    if [ -e "$HOME/.agents/skills/$name" ] || [ -e "$HOME/.claude/skills/$name" ]; then
-      npx --yes skills remove "$name" --global --yes && any=1
-    fi
+  local names name failed=0
+  names=$(python3 "$ROOT/scripts/archived-skills.py")
+  if [ -z "$names" ]; then echo "None installed"; return; fi
+  for name in $names; do
+    npx --yes skills remove "$name" --global --agent "${AGENTS[@]}" --yes || { echo "Failed to remove $name" >&2; failed=1; }
   done
-  [ "$any" = 1 ] || echo "None installed"
+  return "$failed"
 }
 
 install_instructions() {
@@ -90,23 +88,19 @@ schedule() {
   case "$(uname -s)" in
     Darwin)
       mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
-      cat > "$PLIST" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>$LABEL</string>
-  <key>ProgramArguments</key>
-  <array><string>/bin/bash</string><string>$SELF</string><string>update</string></array>
-  <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>$PATH</string></dict>
-  <key>StartCalendarInterval</key>
-  <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
-  <key>StandardOutPath</key><string>$LOG_MAC</string>
-  <key>StandardErrorPath</key><string>$LOG_MAC</string>
-</dict>
-</plist>
-EOF
+      SELF="$SELF" LABEL="$LABEL" LOG="$LOG_MAC" PLIST="$PLIST" python3 - <<'PY'
+import os, plistlib
+plist = {
+    "Label": os.environ["LABEL"],
+    "ProgramArguments": ["/bin/bash", os.environ["SELF"], "update"],
+    "EnvironmentVariables": {"PATH": os.environ["PATH"]},
+    "StartCalendarInterval": {"Weekday": 1, "Hour": 9, "Minute": 0},
+    "StandardOutPath": os.environ["LOG"],
+    "StandardErrorPath": os.environ["LOG"],
+}
+with open(os.environ["PLIST"], "wb") as fh:
+    plistlib.dump(plist, fh)
+PY
       plutil -lint "$PLIST" >/dev/null
       launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
       launchctl bootstrap "gui/$(id -u)" "$PLIST"
@@ -114,7 +108,10 @@ EOF
       ;;
     Linux)
       mkdir -p "$(dirname "$LOG_LINUX")"
-      local line="0 9 * * 1 PATH=$PATH /bin/bash $SELF update >> $LOG_LINUX 2>&1 # $LABEL"
+      # Quote for the shell, then escape % which cron would turn into a newline.
+      local cmd line
+      cmd=$(printf 'PATH=%q /bin/bash %q update >> %q 2>&1' "$PATH" "$SELF" "$LOG_LINUX")
+      line="0 9 * * 1 ${cmd//%/\\%} # $LABEL"
       { crontab -l 2>/dev/null | grep -v "# $LABEL" || true; echo "$line"; } | crontab -
       echo "Mondays 09:00, log $LOG_LINUX"
       ;;

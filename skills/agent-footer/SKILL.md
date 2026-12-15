@@ -34,6 +34,8 @@ Agent-Session: [Shorter PR titles][session]
 FOOTER=$(python3 <this skill>/scripts/agent-footer.py "<label>" | grep -v -e '^Agent-Account:' -e '^Agent-Host:')
 ```
 
+Then read the remaining lines: the session name comes from the thread title. If it names a person, customer or address, set `AGENT_SESSION_NAME` to a neutral description of the work and generate it again.
+
 The session name is read at call time, so regenerate the footer for each commit or PR; never copy an old one. If the script exits non-zero, fix the cause or set the override it names (`AGENT_MODEL_LABEL`, `AGENT_HARNESS`, `AGENT_HOST`, `AGENT_ACCOUNT`, `AGENT_SESSION_ID`, `AGENT_SESSION_NAME`, `AGENT_SESSION_URL`). A wrong session is worse than none.
 
 ## Place it

@@ -7,62 +7,56 @@ description: Close out an agent session. Check for truly outstanding work, recap
 
 End the session so nothing is lost and nothing is left running: either it is truly done and gets cleaned up and settled, or a short recap makes it easy to pick up again.
 
-A wrap-up request authorizes everything below except discarding work, closing PRs or committing learnings; those need the user's choice in step 3 or 5.
+A wrap-up request authorizes everything below except discarding work, closing PRs, stopping remote jobs and committing learnings; those need the user's choice in steps 3 and 5.
 
 ## 1. Inventory what this session owns
 
-Act only on what this session created or touched, provable from the session itself: its worktree and branches, processes it started (by recorded PID, task or shell id, after checking the command line), PRs it opened or pushed to, scratchpad and temp files it wrote, PR watches it set. Leave everything else, including other threads' stale worktrees (that is `disk-cleanup`'s job).
+Ownership needs evidence from the session itself: the worktree or branch it created, processes it started (by recorded PID, task or shell id, after checking the command line), PRs it opened or pushed to, files it created, PR watches it set. A file the session edited in a checkout that already had other changes is **mixed**: only the session's own hunks are its to discard, and when they can't be told apart, the file is left as it is. Everything else, including other threads' stale worktrees, is left alone (that is `disk-cleanup`'s job).
 
 Refresh the state from the source before judging it: `git status`, `git log @{upstream}..` (or against the default branch when there is no upstream), live PR state, CI, deploy runs. State remembered from earlier in the session is stale.
 
-## 2. Classify: outstanding or follow-up
+## 2. Classify
 
-**Outstanding** blocks wrap-up:
-
-- uncommitted or unpushed changes worth keeping;
-- an open PR this session authored or is driving;
-- a decision the user was explicitly asked and has not answered;
-- a running deploy, migration, backfill or long job this session started;
-- failing CI on this session's PRs.
-
-**Follow-up** never blocks: ideas, nice-to-haves, "could also", polish, and tech debt noticed along the way. List them in the recap; they do not hold the thread open.
-
-Scratch output (build artefacts, logs, screenshots already posted, temp scripts) is neither; it is cleaned up.
-
-If nothing is outstanding, go to step 4.
+- **Outstanding** blocks wrap-up: uncommitted or unpushed changes worth keeping; an open PR this session authored or is driving; a decision the user was explicitly asked and has not answered; a running deploy, migration, backfill or long job this session started; failing CI on this session's PRs.
+- **Follow-up** never blocks: ideas, nice-to-haves, polish, tech debt noticed along the way.
+- **Scratch** is neither: build output, logs, screenshots already posted, temp scripts and notes. It is deleted, never saved.
 
 ## 3. Recap and choose
 
-Write the recap so the user can recall the session in 15 seconds weeks from now:
+Write the recap whenever there is anything outstanding or any follow-up, so the user can recall the session in 15 seconds weeks from now:
 
 - **What this was:** one sentence on the goal.
 - **Where it is:** links to PRs, branches and threads; what is done.
-- **Outstanding:** each item, with a recommended next step or a recommended decision (recommendation first, then the alternative).
-- **Follow-ups:** a short list, if any.
+- **Outstanding:** each item, with a recommended next step or decision (recommendation first, then the alternative).
+- **Follow-ups:** a short list.
 
-Then ask with the harness question tool, three options:
+With nothing outstanding, the recap is just the follow-ups (or nothing) and wrap-up continues to step 4. With anything outstanding, ask with the harness question tool:
 
-1. **Resolve now**: continue working the outstanding items; run wrap-up again when they are done.
-2. **Park**: leave the work as is, clean up only scratch output, post the recap as the final message and settle. The recap is how the thread is found and resumed later.
-3. **Discard all and wrap up**: save anything recoverable (step 4), then clean up everything this session owns. Open PRs stay open with a short "parked" comment; close them only if the user explicitly says so.
+1. **Resolve now:** keep working on the outstanding items, then run wrap-up again. Stop here.
+2. **Park:** leave the work and running jobs as they are, clean up only scratch, and post the recap in the receipt so the thread can be resumed.
+3. **Discard all:** save what is recoverable, then remove everything this session owns. Open PRs stay open with a short "parked" comment, and remote jobs keep running and are listed in the receipt; close or stop them only when the user says so.
 
 ## 4. Clean up
 
-1. **Save what might be wanted later.** Before removing uncommitted changes or unpushed commits, run `scripts/save-recovery.sh <checkout> <label>` from this skill's folder. It writes a bundle of unpushed commits, a patch of tracked changes and a copy of untracked non-ignored files to `~/.agents/wrap-up-trash/<timestamp>-<label>/`, prints the path, and deletes entries older than 7 days. Quote the path in the final message. Scratch output is deleted without saving.
-2. Stop the processes this session started, gracefully first, by handle.
-3. In T3 Code, `unwatch_pull_request` for every PR this session watches.
-4. Remove the session's worktree once it is clean or saved: `git worktree remove <path>`, then `git worktree prune` from the main checkout. Delete local branches that are merged, or that step 1 saved. Never remove a checkout the user works in directly; in a main checkout, restore the files instead (`git restore`, `git clean` limited to the session's untracked files).
-5. Delete the session's temp files and scratchpad contents.
+1. Delete scratch first, so it is not swept into the recovery save.
+2. **Discard only:** for each checkout with session changes or unpushed commits, run `scripts/save-recovery.sh <checkout> <label>` from this skill's folder. It saves unpushed commits as a bundle, staged and unstaged changes as separate patches, and untracked non-ignored files as a tarball under `~/.agents/wrap-up-trash/`, prints the folder and exits non-zero on any failure. On failure, stop and report; discard nothing. Ignored files are not saved.
+3. Otherwise run `scripts/save-recovery.sh --prune`, which deletes recovery folders older than 7 days. Every wrap-up prunes, so old saves expire without a scheduler.
+4. Stop the processes this session started, gracefully first, by handle.
+5. In T3 Code, `unwatch_pull_request` for every PR this session watches.
+6. **Discard only:** remove a session-owned worktree with `git worktree remove --force <path>` once step 2 printed its save folder, then `git worktree prune` from the main checkout, and delete its local branches that are merged or saved. In a checkout the user also works in, revert only the session's own files and hunks (`git restore --staged --worktree -- <paths>`, `git clean -f -- <paths>` for files it created) and leave mixed files as they are.
+7. **Done or park:** remove a session-owned worktree only if it is clean and its branch is merged or pushed (`git worktree remove <path>`); otherwise keep it and name it in the receipt.
 
 ## 5. Learnings
 
-Look back over the session for corrections the user gave, instructions they had to repeat, and steps where the agent stalled or the user stepped in. For each one worth keeping, propose the smallest change to the right layer: the repo's `AGENTS.md` or skill for repo conventions, the wiki for company-wide conventions, the personal `global/AGENTS.md` or a skill in `angularsen/skills` for preferences that apply everywhere. Read [references/learnings.md](references/learnings.md) for how to pick the layer and write the change.
+Look back over the session for corrections the user gave, instructions they had to repeat, and steps where the agent stalled or the user stepped in. For each worth keeping, propose the smallest change to the right layer: the repo's `AGENTS.md` or skill for repo conventions, the wiki for company-wide conventions, the personal `global/AGENTS.md` or a skill in `angularsen/skills` for preferences that apply everywhere. Read [references/learnings.md](references/learnings.md) for how to pick the layer and write the change.
 
-Show the proposals as a short list of one-line diffs. Apply only those the user approves; do it in the same session (a commit, or a PR through the repo's normal flow). No proposals is a fine outcome; skip the list then.
+Show the proposals as one-line diffs in the same question as step 3 when there is one, otherwise in their own question, and apply only the ones the user approves (a commit, or a PR through the repo's normal flow). With no proposals, skip this step. Learnings are offered on every branch except resolve now.
 
 ## 6. Settle
 
-- **T3 Code:** call `t3_thread_organize` with `settle` as the last tool call, then post a brief receipt: what was cleaned up, where any saved recovery lives, and the recap if the thread was parked. Settle hides the thread and keeps it easy to reopen.
-- **Claude Code or Codex alone:** do the same cleanup and post the receipt. Never archive a session in any harness; archived sessions are hard to recover. In Claude Code, suggest a `/rename` that names the work.
+Post a brief receipt: what was cleaned up, the recovery folder if any, what was kept and why, running jobs, and the recap when there is one.
 
-If any cleanup step failed, report the blocker and leave the thread unsettled.
+- **T3 Code:** call `t3_thread_organize` with `settle` as the last tool call. Settle hides the thread and keeps it easy to reopen.
+- **Claude Code or Codex alone:** the receipt is the end. In Claude Code, suggest a `/rename` that names the work.
+
+Never archive a session in any harness; archived sessions are hard to recover. If a cleanup step failed, report it and leave the thread unsettled.

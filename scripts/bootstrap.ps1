@@ -12,6 +12,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+# Native commands do not throw on a non-zero exit; fail on it so later steps never run on a failed one.
+function Invoke-Native([string]$What, [scriptblock]$Command) {
+  & $Command
+  if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE" }
+}
+
 $Root = Split-Path -Parent $PSScriptRoot
 $Self = Join-Path $Root 'scripts\bootstrap.ps1'
 $Source = if ($Local) { $Root } else { 'angularsen/skills' }
@@ -30,23 +36,22 @@ function Test-Tools {
 
 function Update-Clone {
   $branch = git -C $Root symbolic-ref --quiet --short HEAD
-  if ($branch -eq 'main' -and -not (git -C $Root status --porcelain)) { git -C $Root pull --ff-only --quiet }
+  if ($branch -eq 'main' -and -not (git -C $Root status --porcelain)) { Invoke-Native 'git pull' { git -C $Root pull --ff-only --quiet } }
   else { Write-Host "Skipped pull: $Root is not a clean checkout of main" }
 }
 
-function Install-Skills { npx --yes skills add $Source --global --agent claude-code codex --skill '*' --yes }
+function Install-Skills { Invoke-Native 'skills add' { npx --yes skills add $Source --global --agent claude-code codex --skill '*' --yes } }
 
 function Remove-Archived {
-  Get-ChildItem (Join-Path $Root 'archive') -Directory -ErrorAction SilentlyContinue |
-    Where-Object { Test-Path (Join-Path $_.FullName 'SKILL.md') } |
-    ForEach-Object {
-      if ((Test-Path "$HOME\.agents\skills\$($_.Name)") -or (Test-Path "$HOME\.claude\skills\$($_.Name)")) {
-        npx --yes skills remove $_.Name --global --yes
-      }
-    }
+  $names = & $Python (Join-Path $Root 'scripts\archived-skills.py')
+  if ($LASTEXITCODE -ne 0) { throw 'archived-skills.py failed' }
+  if (-not $names) { Write-Host 'No archived skills installed'; return }
+  foreach ($name in $names) {
+    Invoke-Native "skills remove $name" { npx --yes skills remove $name --global --agent claude-code codex --yes }
+  }
 }
 
-function Install-Instructions { & $Python (Join-Path $Root 'scripts\global-instructions.py') install }
+function Install-Instructions { Invoke-Native 'global instructions' { & $Python (Join-Path $Root 'scripts\global-instructions.py') install } }
 
 function Register-Update {
   $ps = (Get-Process -Id $PID).Path

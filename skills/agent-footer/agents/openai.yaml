@@ -1,0 +1,3 @@
+interface:
+  display_name: "Agent footer"
+  short_description: "Agent-* provenance footer for commits and PRs"
