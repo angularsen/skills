@@ -72,6 +72,6 @@ From about 1,940 of my messages to agents (mid-November to 9 December 2026), T3 
 | C | skills | `skill-usage`, private metrics repo, baseline, two-week schedule | merged (#9) |
 | D | wiki | setup script, `pr` rules, company rules, teammate install note | pushed to wiki main |
 | F | skills | `shy` benchmark | merged (#10): archive `shy` |
-| E | work repos | monorepo cleanup and `ship-conventions`, admin and app setup | core, admin, app merged; core `shy` removal in review |
+| E | work repos | monorepo cleanup and `ship-conventions`, admin and app setup | core (#98, #100), admin, app merged |
 
 `agent-cleanup` stays until the first usage snapshot decides whether it is archived or folded into `disk-cleanup`.
