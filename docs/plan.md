@@ -42,7 +42,7 @@ From about 1,940 of my messages to agents (mid-November to 9 December 2026), T3 
 - `ship`: commit → PR (repo's own skills) → babysit → merge → optional Slack report-back → `wrap-up`. Full send by default: it merges unless a human decision is needed. Full stop (never merge, disable auto-merge, hand back) is opt-in. Human review with preview links or QR codes is opt-in. Ends at merge; deploying is the repo's own skill and runs only on request.
 - Stops for a human only for: irreversible or production-affecting steps beyond the merge (data migrations, destructive SQL, spending money); a product or UX choice nothing specifies; a reviewer disagreement open after two exchanges; the review budget exhausted with blockers; changing CI, branch protection or security settings; anything sent outside the team. Other decisions are made and recorded in the PR description.
 - Visual proof: any UI/UX change gets before/after screenshots side by side (video when motion or long flows matter), uploaded with `gh pr create|edit|comment --attach` (gh 2.99+); an orphan `pr-assets` branch only where `--attach` is unavailable. Repo guidelines set the viewport (for example modern mobile first for a consumer app, desktop for an admin UI, both when unclear or when both layouts change). The agent checks the result against the repo's design guidelines and lists deviations.
-- `sync-pr` (adapted from tstack `modernize`): list what changed on the default branch since the last sync, highlighting commits that touch the PR's files or concepts; update the branch the repo's way (merge for squash repos, rebase for linear ones; conflicts via `shy` or plain resolution, per the benchmark); then judge CONTINUE / REWORK / CLOSE / DECIDE with a 15-second summary. Babysit runs it when a PR is behind or conflicted. `squash-branch` becomes its optional "and squash" step and is archived.
+- `sync-pr` (adapted from tstack `modernize`): list what changed on the default branch since the last sync, highlighting commits that touch the PR's files or concepts; update the branch the repo's way (merge for squash repos, rebase for linear ones; conflicts by plain resolution, since the benchmark archived `shy`); then judge CONTINUE / REWORK / CLOSE / DECIDE with a 15-second summary. Babysit runs it when a PR is behind or conflicted. `squash-branch` becomes its optional "and squash" step and is archived.
 - PR description fallback for repos without a `pr` skill, with tstack `file-pr`'s problem-first, short format, as a reference inside `ship` (a personal skill named `pr` would shadow the repos' own `pr` skills).
 
 ### Sessions
@@ -71,7 +71,7 @@ From about 1,940 of my messages to agents (mid-November to 9 December 2026), T3 
 | B | skills | `review`, `council`, `reviewers.yaml`, babysit split and hardening, `sync-pr`, `ship`, `pr` fallback, visual proof; archive `squash-branch` | merged (#8) |
 | C | skills | `skill-usage`, private metrics repo, baseline, two-week schedule | merged (#9) |
 | D | wiki | setup script, `pr` rules, company rules, teammate install note | pushed to wiki main |
-| F | skills | `shy` benchmark | after A |
-| E | work repos | monorepo cleanup and `ship-conventions`, admin and app setup | core, admin, app merged; `shy` after F |
+| F | skills | `shy` benchmark | merged (#10): archive `shy` |
+| E | work repos | monorepo cleanup and `ship-conventions`, admin and app setup | core, admin, app merged; core `shy` removal in review |
 
 `agent-cleanup` stays until the first usage snapshot decides whether it is archived or folded into `disk-cleanup`.

@@ -34,7 +34,7 @@ CASES_DIR = HERE / "cases"
 REAL_MANIFEST = HERE / "real" / "manifest.json"
 REAL_REPOS_LOCAL = HERE / "real" / "repos.local.json"
 REAL_CHECKS_LOCAL = HERE / "real" / "checks.local.json"
-SHY_DIR = REPO_ROOT / "skills" / "shy"
+SHY_DIR = REPO_ROOT / "archive" / "shy"
 SEED_ROOT = Path(os.environ.get("SHY_BENCH_SEEDS", Path.home() / ".cache" / "shy-bench" / "seeds"))
 TIERS = ["simple", "moderate", "complex", "horrendous"]
 UPLOAD_PACK = "git -c uploadpack.allowAnySHA1InWant=true upload-pack"
@@ -365,7 +365,7 @@ def run_agent(case, arm, model_key, run_dir, repo, log_base, timeout):
     task = case["task"] + "\n\n" + TASK_TAIL
     if arm == "shy":
         skill = run_dir / "skills" / "shy"
-        shutil.copytree(SHY_DIR, skill, ignore=shutil.ignore_patterns("output"))
+        shutil.copytree(SHY_DIR, skill, ignore=shutil.ignore_patterns("output", "extras"))
         task += "\n\n" + SHY_LINE.format(skill=skill)
     prompt_file = log_base.with_suffix(".prompt.txt")
     prompt_file.write_text(task)

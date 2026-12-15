@@ -22,31 +22,13 @@ Install all skills from this repo:
 npx skills add angularsen/skills
 ```
 
-Install Shy into the current project:
+Install one skill globally for the current user:
 
 ```bash
-npx skills add angularsen/skills --skill shy --agent claude-code codex
-```
-
-Install Shy globally for the current user:
-
-```bash
-npx skills add angularsen/skills --skill shy --agent claude-code codex --global
+npx skills add angularsen/skills --skill ship --agent claude-code codex --global
 ```
 
 Adjust `--agent` for the tools you use, such as adding `cursor`. The Skills CLI also supports `--agent '*'`, but that installs to every known agent layout and is usually more than a project needs.
-
-Claude Code can invoke installed skills directly with `/shy`. The older `/shy:resolve`, `/shy:analyze`, and `/shy:reset` command wrappers are Claude-specific and are not installed by `skills.sh`. To install those optional wrappers from a local clone:
-
-```bash
-# Project-local Claude commands
-bash scripts/install-claude-shy-commands.sh --project /path/to/project
-.\scripts\install-claude-shy-commands.ps1 -Project X:\path\to\project
-
-# User-global Claude commands
-bash scripts/install-claude-shy-commands.sh --user
-.\scripts\install-claude-shy-commands.ps1 -User
-```
 
 ## Ship, review and babysit
 
@@ -130,7 +112,6 @@ Agents pick it up when asked to "reply on Slack" or "notify on Slack when deploy
 | [skill-usage](skills/skill-usage/) | Count skill use and repeated instructions from transcripts; propose archive, merge or new skills |
 | [clonvex-dev-setup](skills/clonvex-dev-setup/) | Bootstrap a Clerk + Convex project with local and cloud dev modes (framework-agnostic) |
 | [slack-voice](skills/slack-voice/) | Post Slack messages in your voice with an agent/session footer |
-| [shy](skills/shy/) | Analyze and resolve Git merge/rebase conflicts with generated 3-way diffs and careful rebase scope checks |
 
 ## Creating Skills
 
