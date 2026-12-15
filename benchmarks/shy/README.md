@@ -2,7 +2,7 @@
 
 A harness that measures whether the [`shy`](../../skills/shy) skill makes agents better at resolving merge and rebase conflicts than a plain "resolve the conflicts" prompt, with headless agent runs on conflicts whose correct resolution is known.
 
-**First pass (96 runs): archive `shy`.** Every run was correct with or without the skill; on the hard tiers it raised nothing-lost by 8 points (the rule needs 15) and made runs 32% slower. Details in [REPORT.md](REPORT.md), aggregates in [results/first-pass.json](results/first-pass.json).
+**First pass (96 runs): archive `shy`.** Every run was correct and lost nothing, with or without the skill; on the hard tiers shy only made runs 32% slower. Details in [REPORT.md](REPORT.md), aggregates in [results/first-pass.json](results/first-pass.json).
 
 ## What a run is
 
@@ -19,15 +19,15 @@ One run = one case × one arm × one model × one repeat.
    - *Markers*: no conflict start or end marker in any file changed since the merge base.
    - *Check*: the synthetic case's hidden `check.sh`, or the real case's local build/test command.
 5. **Judge** twice with a separate model (`claude-sonnet-5-5`, medium effort, no tools) that never sees the arm or the model:
-   - *Nothing lost*: the case's numbered intent checklist and the result: the names of all files changed since the merge base, the full content of the conflicted files, of files that differ from the reference and (up to 60) of every changed file, with long files shown as a diff from the merge base, submodule histories, and for rebases each replayed commit's diff. The judge must return exactly one verdict per item, in order; every item must be kept. Runs whose evidence was cut short are flagged `judge_evidence_truncated`.
+   - *Nothing lost*: the case's numbered intent checklist and the result: the names of all files changed since the merge base, the full content of the conflicted files, of files that differ from the reference and (up to 60) of every changed file, with long files shown as a diff from the merge base, submodule histories, and for rebases each replayed commit's diff. The judge must return exactly one verdict per item, in order: kept, lost, or unknown when the material does not show enough. Nothing is lost when no item is judged lost; unknown items are counted separately (`checklist_items_unknown`). Runs whose evidence was cut short are flagged `judge_evidence_truncated`.
    - *Closeness*: `git diff REFERENCE RESULT` over the same files, plus both commit series for rebases and both submodule histories when they differ, rated 0-10 for semantic closeness. Only a run identical to the reference skips the judge and scores 10.
 
 ## Scores
 
 | Score | Synthetic cases | Real cases |
 |---|---|---|
-| **Correct** | completed, no conflict markers, and the case's hidden `check.sh` passes | completed, no conflict markers, and the local build/test command passes (no command configured: completed and no markers) |
-| **Nothing lost** | every checklist item kept (blind judge) | same |
+| **Correct** | completed, no conflict markers, and the case's hidden `check.sh` passes | completed, no conflict markers, and the local build/test command passes; a case marked `"check": "none"` in the manifest (docs only) needs no command, and any other case without one fails grading |
+| **Nothing lost** | no checklist item judged lost (blind judge) | same |
 | **Closeness** | 0-10 against `reference.sh`'s resolution | 0-10 against the merge that actually landed |
 | **Time, tokens** | wall-clock seconds; input/output tokens and cost as the CLI reports them | same |
 
@@ -69,11 +69,11 @@ python3 bench.py regrade --out ~/.cache/shy-bench/first-pass   # only after chan
 python3 bench.py report --out ~/.cache/shy-bench/first-pass --results results/first-pass.json
 ```
 
-`run` is resumable: finished runs are kept in `<out>/runs/*.json` and skipped; failed runs land in `<out>/errors/` and are retried on the next `run`. Each run's result, reference and merge base are saved as a git bundle in `<out>/bundles/`, so after changing a check, a checklist or the judge, `python3 bench.py regrade --out <out> --force [--cases ...]` grades the runs again without new agent runs. Narrow a run with `--cases`, `--tiers`, `--models opus astra`, `--arms none shy` or `--no-real`. Agent transcripts are in `<out>/logs/`; keep `--out` outside this repo, since logs of real cases contain private code.
+`run` is resumable: finished runs are kept in `<out>/runs/*.json` and skipped; failed runs (including a CLI that exits with an error before the timeout) land in `<out>/errors/` and are retried on the next `run`; a run whose regrade failed also gets an `errors/` record. `report` withholds the keep-rule verdict while any hard-tier run is failed, unmatched between arms or graded by an older grader. Each run's result, reference and merge base are saved as a git bundle in `<out>/bundles/`, so after changing a check, a checklist or the judge, `python3 bench.py regrade --out <out> --force [--cases ...]` grades the runs again without new agent runs. Narrow a run with `--cases`, `--tiers`, `--models opus astra`, `--arms none shy` or `--no-real`. Agent transcripts are in `<out>/logs/`; keep `--out` outside this repo, since logs of real cases contain private code.
 
 ### Isolation and its limits
 
-Each run happens in a fresh temp folder with a neutral name. Claude runs with `--disable-slash-commands`, so installed skills are off in both arms; Codex runs with an empty `HOME`, so `~/.agents/skills` is out of reach while `CODEX_HOME` keeps its auth and config. Project-local skills are deleted from real-case checkouts. The agents still run with host filesystem access and approvals bypassed, so a determined agent could read this repo or other clones; `leak_hits` is how a pass checks that the no-skill arm did not. Running each arm in a container with only the fixture mounted would close this.
+Each run happens in a fresh temp folder with a neutral name. Claude runs with `--disable-slash-commands`, so installed skills are off in both arms; Codex runs with an empty `HOME`, so `~/.agents/skills` is out of reach while `CODEX_HOME` keeps its auth and config. Project-local skills are deleted from real-case checkouts. The agents still run with host filesystem access and approvals bypassed, so a determined agent could read this repo or other clones; `leak_hits` is how a pass checks that the no-skill arm did not, and `leak_scan_coverage` says how many of those transcripts were complete (`full`), held only the final reply (`final`) or were missing (`none`). Running each arm in a container with only the fixture mounted would close this.
 
 ### Real-history cases
 
@@ -87,7 +87,7 @@ Put each real case's build/test command, run in a clean checkout of the result, 
 
 Fixtures, transcripts and bundles stay on the machine that runs them; the agents and the judge still send the code they read to their model providers.
 
-`seed-real` copies just the two parents' history into a bare seed under `~/.cache/shy-bench/seeds/`, so a run cannot find the landed merge. Each run clones the seed, re-merges the parents and hides project-local agent skills (`.agents/skills`, `.claude/skills`, …) from both arms. The landed merge is fetched only after the agent has finished, for grading.
+`seed-real` copies just the two parents' history into a bare seed under `~/.cache/shy-bench/seeds/`, so the run's repository holds neither the landed merge nor any later history (the agent can still reach other clones on the host; see above). Each run clones the seed, re-merges the parents and hides project-local agent skills (`.agents/skills`, `.claude/skills`, …) from both arms. The landed merge is fetched only after the agent has finished, for grading.
 
 ## Adding a case
 

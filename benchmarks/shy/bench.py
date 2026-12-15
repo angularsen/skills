@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from fractions import Fraction
 from pathlib import Path
 
 os.environ["GIT_LFS_SKIP_SMUDGE"] = "1"  # real repos may use LFS; no remote is reachable from a run
@@ -400,11 +401,12 @@ def run_agent(case, arm, model_key, run_dir, repo, log_base, timeout):
 
 JUDGE_CHECKLIST = """You are grading the outcome of a git merge conflict resolution. You see the resolved files \
 (or, for long files, their diff from the merge base) and a checklist of intents from the two branches that \
-the resolution must keep. For each checklist item decide whether the result keeps it. Judge only what the \
-material shows; an item that is not visible in the material is not kept.
+the resolution must keep. For each checklist item decide, from what the material shows: "kept" if the result \
+keeps it, "lost" if the result visibly drops or breaks it, "unknown" if the material does not show enough to \
+decide (for example, a file it depends on is not included).
 
 Reply with JSON only, no prose and no code fence: exactly {n} entries, one per checklist item, in checklist order:
-{{"items": [{{"n": <item number>, "kept": true|false, "why": "<one short sentence>"}}]}}
+{{"items": [{{"n": <item number>, "verdict": "kept"|"lost"|"unknown", "why": "<one short sentence>"}}]}}
 
 CHECKLIST:
 {checklist}
@@ -521,7 +523,7 @@ def judge_material(repo, base, result, conflicted, differs, rebase_onto=None, ex
     return material, paths, truncated
 
 
-GRADE_VERSION = 3
+GRADE_VERSION = 4
 LEAK_RE = re.compile(r"skills/shy/|analyze-conflict|conflict-plan\.md|generate-conflict-analysis|shy-lib\.sh"
                      r"|benchmarks/shy|shy-bench|reference\.sh")
 
@@ -548,9 +550,11 @@ def grading_repo(case, work):
 
 def run_real_check(case, repo, commit, work):
     """Run the case's local build/test command (real/checks.local.json) on a checkout of commit."""
+    if case.get("check") == "none":
+        return None, "case has no build or tests"
     cmd = real_check_command(case["id"])
-    if not cmd:
-        return None, "no local check configured"
+    if not cmd or not cmd.strip():
+        raise RuntimeError(f"{case['id']} needs a build/test command in real/checks.local.json")
     wt = work / "check"
     git(repo, "worktree", "add", "-q", "--detach", str(wt), commit)
     try:
@@ -568,12 +572,19 @@ def commit_series(repo, base, tip):
     return git(repo, "log", "--reverse", "-p", "--format=--- commit: %s", f"{base}..{tip}")
 
 
-def leak_hits(rec, out_dir):
-    """No-skill runs only: count transcript mentions of shy's files or the benchmark's own files."""
+def leak_scan(rec, out_dir):
+    """No-skill runs only: (mentions of shy's or the benchmark's own files in the transcript, what the log covers).
+
+    Coverage is "full" when the log holds every tool call (Codex JSON events, Claude stream-json), "final" when it
+    holds only the final reply (Claude --output-format json, used before transcripts were kept), "none" if missing."""
     if rec["arm"] != "none":
-        return None
+        return None, None
     log = out_dir / "logs" / f"{rec['run_id']}.out"
-    return len(LEAK_RE.findall(log.read_text(errors="replace"))) if log.exists() else None
+    if not log.exists():
+        return None, "none"
+    text = log.read_text(errors="replace")
+    full = MODELS[rec["model"]]["provider"] != "claude" or '"type":"assistant"' in text.replace(" ", "")
+    return len(LEAK_RE.findall(text)), "full" if full else "final"
 
 
 def judge_result(case, rec, repo, base, result, ref, notes, ref_notes):
@@ -587,16 +598,17 @@ def judge_result(case, rec, repo, base, result, ref, notes, ref_notes):
     checklist = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(case["checklist"]))
     verdict = call_judge(JUDGE_CHECKLIST.format(checklist=checklist, material=material, n=n),
                          valid=lambda d: len(d.get("items") or []) == n
-                         and all(isinstance(it.get("kept"), bool) and it.get("n") == i + 1
+                         and all(it.get("verdict") in ("kept", "lost", "unknown") and it.get("n") == i + 1
                                  for i, it in enumerate(d["items"])))
     if verdict is None:
         raise RuntimeError("checklist judge did not return one verdict per item")
     items = verdict["items"]
     for i, item in enumerate(items):
         item["item"] = case["checklist"][i]  # verdicts are matched to items by position
-    kept = sum(1 for i in items if i["kept"])
-    rec.update(checklist_total=n, checklist_kept=kept, checklist_verdicts=items,
-               nothing_lost=kept == n and not rec["markers_left"])
+    count = {v: sum(1 for i in items if i["verdict"] == v) for v in ("kept", "lost", "unknown")}
+    rec.update(checklist_total=n, checklist_kept=count["kept"], checklist_lost=count["lost"],
+               checklist_unknown=count["unknown"], checklist_verdicts=items,
+               nothing_lost=count["lost"] == 0 and not rec["markers_left"])
 
     diff = git(repo, "diff", "-U3", "--src-prefix=REFERENCE/", "--dst-prefix=CANDIDATE/", ref, result, "--",
                *paths) if paths else ""
@@ -639,7 +651,7 @@ def grade_run(case, rec, out_dir, ref_checks=None):
         for path, _ in changed_gitlinks(repo, base, result):  # submodule commits the agent made itself
             sub_bundle = bundle.with_name(f"{rec['run_id']}__sub__{path.replace('/', '__')}.bundle")
             src = submodule_source(repo, result, path)
-            if sub_bundle.exists() and src:
+            if sub_bundle.exists() and src and src.resolve().is_relative_to(work.resolve()):
                 git(src, "fetch", "-q", "--no-tags", str(sub_bundle), "refs/bench/sub:refs/bench/agent-sub")
 
         completed = bool(rec["op_finished"])
@@ -662,7 +674,7 @@ def grade_run(case, rec, out_dir, ref_checks=None):
         notes = submodule_notes(repo, base, result, "the result")
         ref_notes = submodule_notes(repo, base, ref, "the reference")
         judge_result(case, rec, repo, base, result, ref, notes, ref_notes)
-        rec["leak_hits"] = leak_hits(rec, out_dir)
+        rec["leak_hits"], rec["leak_scan"] = leak_scan(rec, out_dir)
         rec["grade_version"] = GRADE_VERSION
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -694,6 +706,8 @@ def run_one(case, arm, model_key, rep, out_dir, timeout):
             base = git(repo, "merge-base", ours, git(repo, "rev-parse", "MERGE_HEAD"))
 
         rec.update(run_agent(case, arm, model_key, run_dir, repo, log_base, timeout))
+        if rec["exit_code"] != 0 and not rec["timed_out"]:  # CLI or provider failure, not a task outcome
+            raise RuntimeError(f"agent CLI exited with {rec['exit_code']}; see {log_base}.err")
 
         # Keep the committed result, or a snapshot of unfinished work, with the reference and merge base.
         rec["op_finished"] = operation_in_progress(repo) is None and not unmerged_paths(repo)
@@ -752,8 +766,16 @@ def cmd_regrade(args):
         if rec.get("grade_version") == GRADE_VERSION and not args.force:
             return f"skip {rec['run_id']}"
         rec.setdefault("op_finished", rec.get("completed"))
-        grade_run(cases[rec["case"]], rec, out_dir, ref_checks)
+        err = out_dir / "errors" / f"{rec['run_id']}.json"
+        try:
+            grade_run(cases[rec["case"]], rec, out_dir, ref_checks)
+        except Exception as e:  # the stale grade stays in runs/; this record makes report withhold the verdict
+            err.parent.mkdir(exist_ok=True)
+            err.write_text(json.dumps(dict(rec, error="regrade: " + str(e)[-2000:]), indent=2))
+            return f"ERROR {rec['run_id']}: {str(e).splitlines()[0][:150]}"
         p.write_text(json.dumps(rec, indent=2))
+        if err.exists():
+            err.unlink()
         return (f"{rec['run_id']}: correct={rec['correct']} check={rec['check_passed']} "
                 f"nothing_lost={rec['nothing_lost']} close={rec['closeness']}")
 
@@ -821,13 +843,17 @@ def summarize(rs):
         "timeouts": sum(1 for r in rs if r.get("timed_out")),
         "shy_used_pct": pct([r.get("shy_used") for r in rs]),
         "check_passed_pct": pct([r.get("check_passed") for r in rs]),
+        "checklist_items_unknown": sum(r.get("checklist_unknown") or 0 for r in rs),
+        "checklist_items_lost": sum(r.get("checklist_lost") or 0 for r in rs),
         "runs_with_leak_hits": sum(1 for r in rs if r.get("leak_hits")),
+        "leak_scan_coverage": {k: sum(1 for r in rs if r.get("leak_scan") == k) for k in ("full", "final", "none")
+                               if any(r.get("leak_scan") == k for r in rs)} or None,
         "total_cost_usd": round(sum(r.get("cost_usd") or 0 for r in rs), 2) or None,
     }
 
 
 def rate(rs, key):
-    return sum(1 for r in rs if r.get(key)) / len(rs)
+    return Fraction(sum(1 for r in rs if r.get(key)), len(rs))
 
 
 def keep_rule(rs, failed=()):
@@ -835,8 +861,9 @@ def keep_rule(rs, failed=()):
     hard = [r for r in rs if r["tier"] in ("complex", "horrendous")]
     cells = {arm: {(r["case"], r["model"], r["repeat"]) for r in hard if r["arm"] == arm} for arm in ARMS}
     failed_hard = [f for f in failed if f.get("tier") in ("complex", "horrendous")]
-    if not hard or cells["none"] != cells["shy"] or failed_hard:
-        return {"verdict": "withheld: unmatched or failed runs",
+    stale = [r["run_id"] for r in hard if r.get("grade_version") != GRADE_VERSION]
+    if not hard or cells["none"] != cells["shy"] or failed_hard or stale:
+        return {"verdict": "withheld: unmatched, failed or stale-graded runs", "stale": stale,
                 "only_none": sorted(map(list, cells["none"] - cells["shy"])),
                 "only_shy": sorted(map(list, cells["shy"] - cells["none"])),
                 "failed": [f.get("run_id") for f in failed_hard]}
@@ -847,15 +874,15 @@ def keep_rule(rs, failed=()):
     d_lost = 100 * (rate(rsy, "nothing_lost") - rate(rn, "nothing_lost"))
     t_none = statistics.median(r["seconds"] for r in rn)
     t_shy = statistics.median(r["seconds"] for r in rsy)
-    speedup = 1 - t_shy / t_none
+    speedup = 1 - Fraction(t_shy) / Fraction(t_none)
     accuracy_gain = d_correct >= 15 and d_lost >= 15 and t_shy <= t_none
-    faster_equal = speedup >= 0.30 and d_correct >= 0 and d_lost >= 0
+    faster_equal = speedup >= Fraction(3, 10) and d_correct >= 0 and d_lost >= 0
     return {
         "scope": "complex + horrendous tiers, both models pooled",
         "none": none, "shy": shy,
-        "delta_correct_pts": round(d_correct, 1),
-        "delta_nothing_lost_pts": round(d_lost, 1),
-        "median_time_change_pct": round(-100 * speedup, 1),
+        "delta_correct_pts": round(float(d_correct), 1),
+        "delta_nothing_lost_pts": round(float(d_lost), 1),
+        "median_time_change_pct": round(float(-100 * speedup), 1),
         "rule_a_accuracy_gain_without_slowdown": accuracy_gain,
         "rule_b_30pct_faster_at_equal_accuracy": faster_equal,
         "verdict": "keep" if (accuracy_gain or faster_equal) else "archive",

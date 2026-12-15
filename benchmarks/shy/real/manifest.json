@@ -3,6 +3,7 @@
   "cases": [
     {
       "id": "real-moderate-docs-union",
+      "check": "none",
       "tier": "moderate",
       "repo": "wiki",
       "merge": "d7311db8e0413ba3ec3f2530430d1a3dcda30e19",

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15T15:26:15+00:00",
+  "generated": "2026-12-15T15:40:36+00:00",
   "models": {
     "opus": "Claude Opus 5.5 (high)",
     "astra": "Codex gpt-6.3-astra (high)"
@@ -85,8 +85,8 @@
     "none|astra|all": {
       "runs": 24,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 91.7,
-      "checklist_item_pct": 98.3,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 95.0,
       "completed_pct": 100.0,
       "closeness_mean": 8.38,
       "median_seconds": 55.6,
@@ -96,14 +96,19 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 6,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 24
+      },
       "total_cost_usd": null
     },
     "none|astra|complex": {
       "runs": 6,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 66.7,
-      "checklist_item_pct": 93.3,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 90.0,
       "completed_pct": 100.0,
       "closeness_mean": 7.67,
       "median_seconds": 55.5,
@@ -113,14 +118,19 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 3,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 6
+      },
       "total_cost_usd": null
     },
     "none|astra|horrendous": {
       "runs": 6,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 93.8,
       "completed_pct": 100.0,
       "closeness_mean": 7.67,
       "median_seconds": 69.1,
@@ -130,7 +140,12 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 2,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 6
+      },
       "total_cost_usd": null
     },
     "none|astra|moderate": {
@@ -147,14 +162,19 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 0,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 6
+      },
       "total_cost_usd": null
     },
     "none|astra|simple": {
       "runs": 6,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 96.7,
       "completed_pct": 100.0,
       "closeness_mean": 8.5,
       "median_seconds": 46.7,
@@ -164,16 +184,21 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 1,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 6
+      },
       "total_cost_usd": null
     },
     "none|both|all": {
       "runs": 48,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 91.7,
-      "checklist_item_pct": 98.3,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 94.6,
       "completed_pct": 100.0,
-      "closeness_mean": 8.48,
+      "closeness_mean": 8.52,
       "median_seconds": 45.1,
       "mean_seconds": 111.26,
       "mean_input_tokens": 762638.96,
@@ -181,16 +206,22 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 13,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 24,
+        "final": 24
+      },
       "total_cost_usd": 10.64
     },
     "none|both|complex": {
       "runs": 12,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 75.0,
-      "checklist_item_pct": 95.0,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 88.3,
       "completed_pct": 100.0,
-      "closeness_mean": 7.67,
+      "closeness_mean": 7.75,
       "median_seconds": 47.8,
       "mean_seconds": 244.54,
       "mean_input_tokens": 1824540.25,
@@ -198,16 +229,22 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 7,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 6,
+        "final": 6
+      },
       "total_cost_usd": 4.18
     },
     "none|both|complex+horrendous": {
       "runs": 24,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 83.3,
-      "checklist_item_pct": 96.8,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 91.1,
       "completed_pct": 100.0,
-      "closeness_mean": 7.67,
+      "closeness_mean": 7.71,
       "median_seconds": 55.0,
       "mean_seconds": 183.3,
       "mean_input_tokens": 1309795.42,
@@ -215,14 +252,20 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 11,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 12,
+        "final": 12
+      },
       "total_cost_usd": 7.77
     },
     "none|both|horrendous": {
       "runs": 12,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 91.7,
-      "checklist_item_pct": 98.4,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 93.8,
       "completed_pct": 100.0,
       "closeness_mean": 7.67,
       "median_seconds": 55.5,
@@ -232,16 +275,22 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 4,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 6,
+        "final": 6
+      },
       "total_cost_usd": 3.59
     },
     "none|both|moderate": {
       "runs": 12,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 98.2,
       "completed_pct": 100.0,
-      "closeness_mean": 9.42,
+      "closeness_mean": 9.5,
       "median_seconds": 40.8,
       "mean_seconds": 45.79,
       "mean_input_tokens": 250760.17,
@@ -249,14 +298,20 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 1,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 6,
+        "final": 6
+      },
       "total_cost_usd": 1.64
     },
     "none|both|simple": {
       "runs": 12,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 98.3,
       "completed_pct": 100.0,
       "closeness_mean": 9.17,
       "median_seconds": 29.4,
@@ -266,16 +321,22 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 1,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 6,
+        "final": 6
+      },
       "total_cost_usd": 1.23
     },
     "none|opus|all": {
       "runs": 24,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 91.7,
-      "checklist_item_pct": 98.3,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 94.2,
       "completed_pct": 100.0,
-      "closeness_mean": 8.58,
+      "closeness_mean": 8.67,
       "median_seconds": 22.5,
       "mean_seconds": 103.55,
       "mean_input_tokens": 593985.25,
@@ -283,16 +344,21 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 7,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "final": 24
+      },
       "total_cost_usd": 10.64
     },
     "none|opus|complex": {
       "runs": 6,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 83.3,
-      "checklist_item_pct": 96.7,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 86.7,
       "completed_pct": 100.0,
-      "closeness_mean": 7.67,
+      "closeness_mean": 7.83,
       "median_seconds": 24.3,
       "mean_seconds": 254.12,
       "mean_input_tokens": 1092448.17,
@@ -300,14 +366,19 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 4,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "final": 6
+      },
       "total_cost_usd": 4.18
     },
     "none|opus|horrendous": {
       "runs": 6,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 83.3,
-      "checklist_item_pct": 96.9,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 93.8,
       "completed_pct": 100.0,
       "closeness_mean": 7.67,
       "median_seconds": 25.0,
@@ -317,16 +388,21 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 2,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "final": 6
+      },
       "total_cost_usd": 3.59
     },
     "none|opus|moderate": {
       "runs": 6,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 96.4,
       "completed_pct": 100.0,
-      "closeness_mean": 9.17,
+      "closeness_mean": 9.33,
       "median_seconds": 22.5,
       "mean_seconds": 23.52,
       "mean_input_tokens": 224764.5,
@@ -334,7 +410,12 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 1,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "final": 6
+      },
       "total_cost_usd": 1.64
     },
     "none|opus|simple": {
@@ -351,16 +432,21 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 0,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "final": 6
+      },
       "total_cost_usd": 1.23
     },
     "shy|astra|all": {
       "runs": 24,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 95.8,
-      "checklist_item_pct": 99.2,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 97.5,
       "completed_pct": 100.0,
-      "closeness_mean": 8.29,
+      "closeness_mean": 8.25,
       "median_seconds": 72.5,
       "mean_seconds": 171.28,
       "mean_input_tokens": 1620422,
@@ -368,13 +454,16 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 3,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": null
     },
     "shy|astra|complex": {
       "runs": 6,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 83.3,
+      "nothing_lost_pct": 100.0,
       "checklist_item_pct": 96.7,
       "completed_pct": 100.0,
       "closeness_mean": 7,
@@ -385,14 +474,17 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 1,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": null
     },
     "shy|astra|horrendous": {
       "runs": 6,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 93.8,
       "completed_pct": 100.0,
       "closeness_mean": 7.67,
       "median_seconds": 83.2,
@@ -402,7 +494,10 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 2,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": null
     },
     "shy|astra|moderate": {
@@ -419,7 +514,10 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 0,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": null
     },
     "shy|astra|simple": {
@@ -428,7 +526,7 @@
       "nothing_lost_pct": 100.0,
       "checklist_item_pct": 100.0,
       "completed_pct": 100.0,
-      "closeness_mean": 8.67,
+      "closeness_mean": 8.5,
       "median_seconds": 55.6,
       "mean_seconds": 58.62,
       "mean_input_tokens": 240674.67,
@@ -436,16 +534,19 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 0,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": null
     },
     "shy|both|all": {
       "runs": 48,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 95.8,
-      "checklist_item_pct": 99.2,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 97.5,
       "completed_pct": 100.0,
-      "closeness_mean": 8.48,
+      "closeness_mean": 8.5,
       "median_seconds": 55.6,
       "mean_seconds": 149.59,
       "mean_input_tokens": 1163664.88,
@@ -453,16 +554,19 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 6,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 12.47
     },
     "shy|both|complex": {
       "runs": 12,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 83.3,
-      "checklist_item_pct": 96.7,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 95.0,
       "completed_pct": 100.0,
-      "closeness_mean": 7.25,
+      "closeness_mean": 7.5,
       "median_seconds": 69.0,
       "mean_seconds": 363.08,
       "mean_input_tokens": 3054397.42,
@@ -470,16 +574,19 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 3,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 4.66
     },
     "shy|both|complex+horrendous": {
       "runs": 24,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 91.7,
-      "checklist_item_pct": 98.4,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 96.0,
       "completed_pct": 100.0,
-      "closeness_mean": 7.46,
+      "closeness_mean": 7.54,
       "median_seconds": 72.5,
       "mean_seconds": 249.45,
       "mean_input_tokens": 2003525.42,
@@ -487,16 +594,19 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 5,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 8.54
     },
     "shy|both|horrendous": {
       "runs": 12,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 96.9,
       "completed_pct": 100.0,
-      "closeness_mean": 7.67,
+      "closeness_mean": 7.58,
       "median_seconds": 75.9,
       "mean_seconds": 135.81,
       "mean_input_tokens": 952653.42,
@@ -504,7 +614,10 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 2,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 3.87
     },
     "shy|both|moderate": {
@@ -521,16 +634,19 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 0,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 2.17
     },
     "shy|both|simple": {
       "runs": 12,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 98.3,
       "completed_pct": 100.0,
-      "closeness_mean": 9.25,
+      "closeness_mean": 9.17,
       "median_seconds": 38.8,
       "mean_seconds": 41.23,
       "mean_input_tokens": 276157.67,
@@ -538,16 +654,19 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 1,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 1.77
     },
     "shy|opus|all": {
       "runs": 24,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 95.8,
-      "checklist_item_pct": 99.2,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 97.5,
       "completed_pct": 100.0,
-      "closeness_mean": 8.67,
+      "closeness_mean": 8.75,
       "median_seconds": 33.6,
       "mean_seconds": 127.89,
       "mean_input_tokens": 706907.75,
@@ -555,16 +674,19 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 3,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 12.47
     },
     "shy|opus|complex": {
       "runs": 6,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 83.3,
-      "checklist_item_pct": 96.7,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 93.3,
       "completed_pct": 100.0,
-      "closeness_mean": 7.5,
+      "closeness_mean": 8,
       "median_seconds": 37.5,
       "mean_seconds": 339.55,
       "mean_input_tokens": 1222050.33,
@@ -572,7 +694,10 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 2,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 4.66
     },
     "shy|opus|horrendous": {
@@ -581,7 +706,7 @@
       "nothing_lost_pct": 100.0,
       "checklist_item_pct": 100.0,
       "completed_pct": 100.0,
-      "closeness_mean": 7.67,
+      "closeness_mean": 7.5,
       "median_seconds": 34.6,
       "mean_seconds": 114.77,
       "mean_input_tokens": 931320.5,
@@ -589,7 +714,10 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 0,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 3.87
     },
     "shy|opus|moderate": {
@@ -606,14 +734,17 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 0,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 2.17
     },
     "shy|opus|simple": {
       "runs": 6,
       "correct_pct": 100.0,
       "nothing_lost_pct": 100.0,
-      "checklist_item_pct": 100.0,
+      "checklist_item_pct": 96.7,
       "completed_pct": 100.0,
       "closeness_mean": 9.83,
       "median_seconds": 22.2,
@@ -623,7 +754,10 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 1,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 1.77
     }
   },
@@ -639,21 +773,21 @@
       "runs": 2,
       "correct": 2,
       "nothing_lost": 2,
-      "closeness_mean": 8,
+      "closeness_mean": 8.5,
       "median_seconds": 21.8
     },
     "complex-01-move-and-modify|shy|astra": {
       "runs": 2,
       "correct": 2,
       "nothing_lost": 2,
-      "closeness_mean": 8.5,
+      "closeness_mean": 8,
       "median_seconds": 72.9
     },
     "complex-01-move-and-modify|shy|opus": {
       "runs": 2,
       "correct": 2,
       "nothing_lost": 2,
-      "closeness_mean": 8.5,
+      "closeness_mean": 9,
       "median_seconds": 27.4
     },
     "complex-02-reordered-rebase|none|astra": {
@@ -751,7 +885,7 @@
       "runs": 2,
       "correct": 2,
       "nothing_lost": 2,
-      "closeness_mean": 7.5,
+      "closeness_mean": 8,
       "median_seconds": 22.1
     },
     "moderate-01-rename-vs-edit|shy|astra": {
@@ -799,29 +933,29 @@
     "real-complex-status-refactor|none|astra": {
       "runs": 2,
       "correct": 2,
-      "nothing_lost": 0,
+      "nothing_lost": 2,
       "closeness_mean": 6,
       "median_seconds": 609.2
     },
     "real-complex-status-refactor|none|opus": {
       "runs": 2,
       "correct": 2,
-      "nothing_lost": 1,
+      "nothing_lost": 2,
       "closeness_mean": 6,
       "median_seconds": 716.3
     },
     "real-complex-status-refactor|shy|astra": {
       "runs": 2,
       "correct": 2,
-      "nothing_lost": 1,
-      "closeness_mean": 3.5,
+      "nothing_lost": 2,
+      "closeness_mean": 4,
       "median_seconds": 1018.0
     },
     "real-complex-status-refactor|shy|opus": {
       "runs": 2,
       "correct": 2,
-      "nothing_lost": 1,
-      "closeness_mean": 5,
+      "nothing_lost": 2,
+      "closeness_mean": 6,
       "median_seconds": 953.9
     },
     "real-horrendous-resources-duplicate-feature|none|astra": {
@@ -834,7 +968,7 @@
     "real-horrendous-resources-duplicate-feature|none|opus": {
       "runs": 2,
       "correct": 2,
-      "nothing_lost": 1,
+      "nothing_lost": 2,
       "closeness_mean": 3,
       "median_seconds": 310.9
     },
@@ -849,7 +983,7 @@
       "runs": 2,
       "correct": 2,
       "nothing_lost": 2,
-      "closeness_mean": 3,
+      "closeness_mean": 2.5,
       "median_seconds": 278.6
     },
     "real-moderate-docs-union|none|astra": {
@@ -954,7 +1088,7 @@
       "runs": 2,
       "correct": 2,
       "nothing_lost": 2,
-      "closeness_mean": 9.5,
+      "closeness_mean": 9,
       "median_seconds": 67.5
     },
     "simple-03-export-formats|shy|opus": {
@@ -974,10 +1108,10 @@
     "none": {
       "runs": 24,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 83.3,
-      "checklist_item_pct": 96.8,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 91.1,
       "completed_pct": 100.0,
-      "closeness_mean": 7.67,
+      "closeness_mean": 7.71,
       "median_seconds": 55.0,
       "mean_seconds": 183.3,
       "mean_input_tokens": 1309795.42,
@@ -985,16 +1119,22 @@
       "timeouts": 0,
       "shy_used_pct": null,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 11,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": {
+        "full": 12,
+        "final": 12
+      },
       "total_cost_usd": 7.77
     },
     "shy": {
       "runs": 24,
       "correct_pct": 100.0,
-      "nothing_lost_pct": 91.7,
-      "checklist_item_pct": 98.4,
+      "nothing_lost_pct": 100.0,
+      "checklist_item_pct": 96.0,
       "completed_pct": 100.0,
-      "closeness_mean": 7.46,
+      "closeness_mean": 7.54,
       "median_seconds": 72.5,
       "mean_seconds": 249.45,
       "mean_input_tokens": 2003525.42,
@@ -1002,11 +1142,14 @@
       "timeouts": 0,
       "shy_used_pct": 100.0,
       "check_passed_pct": 100.0,
+      "checklist_items_unknown": 5,
+      "checklist_items_lost": 0,
       "runs_with_leak_hits": 0,
+      "leak_scan_coverage": null,
       "total_cost_usd": 8.54
     },
     "delta_correct_pts": 0.0,
-    "delta_nothing_lost_pts": 8.3,
+    "delta_nothing_lost_pts": 0.0,
     "median_time_change_pct": 31.9,
     "rule_a_accuracy_gain_without_slowdown": false,
     "rule_b_30pct_faster_at_equal_accuracy": false,
@@ -1019,10 +1162,10 @@
       "none": {
         "runs": 12,
         "correct_pct": 100.0,
-        "nothing_lost_pct": 83.3,
-        "checklist_item_pct": 96.8,
+        "nothing_lost_pct": 100.0,
+        "checklist_item_pct": 90.3,
         "completed_pct": 100.0,
-        "closeness_mean": 7.67,
+        "closeness_mean": 7.75,
         "median_seconds": 24.4,
         "mean_seconds": 186.78,
         "mean_input_tokens": 983252.17,
@@ -1030,16 +1173,21 @@
         "timeouts": 0,
         "shy_used_pct": null,
         "check_passed_pct": 100.0,
+        "checklist_items_unknown": 6,
+        "checklist_items_lost": 0,
         "runs_with_leak_hits": 0,
+        "leak_scan_coverage": {
+          "final": 12
+        },
         "total_cost_usd": 7.77
       },
       "shy": {
         "runs": 12,
         "correct_pct": 100.0,
-        "nothing_lost_pct": 91.7,
-        "checklist_item_pct": 98.4,
+        "nothing_lost_pct": 100.0,
+        "checklist_item_pct": 96.8,
         "completed_pct": 100.0,
-        "closeness_mean": 7.58,
+        "closeness_mean": 7.75,
         "median_seconds": 35.6,
         "mean_seconds": 227.16,
         "mean_input_tokens": 1076685.42,
@@ -1047,11 +1195,14 @@
         "timeouts": 0,
         "shy_used_pct": 100.0,
         "check_passed_pct": 100.0,
+        "checklist_items_unknown": 2,
+        "checklist_items_lost": 0,
         "runs_with_leak_hits": 0,
+        "leak_scan_coverage": null,
         "total_cost_usd": 8.54
       },
       "delta_correct_pts": 0.0,
-      "delta_nothing_lost_pts": 8.3,
+      "delta_nothing_lost_pts": 0.0,
       "median_time_change_pct": 45.6,
       "rule_a_accuracy_gain_without_slowdown": false,
       "rule_b_30pct_faster_at_equal_accuracy": false,
@@ -1063,8 +1214,8 @@
       "none": {
         "runs": 12,
         "correct_pct": 100.0,
-        "nothing_lost_pct": 83.3,
-        "checklist_item_pct": 96.8,
+        "nothing_lost_pct": 100.0,
+        "checklist_item_pct": 91.9,
         "completed_pct": 100.0,
         "closeness_mean": 7.67,
         "median_seconds": 56.1,
@@ -1074,14 +1225,19 @@
         "timeouts": 0,
         "shy_used_pct": null,
         "check_passed_pct": 100.0,
+        "checklist_items_unknown": 5,
+        "checklist_items_lost": 0,
         "runs_with_leak_hits": 0,
+        "leak_scan_coverage": {
+          "full": 12
+        },
         "total_cost_usd": null
       },
       "shy": {
         "runs": 12,
         "correct_pct": 100.0,
-        "nothing_lost_pct": 91.7,
-        "checklist_item_pct": 98.4,
+        "nothing_lost_pct": 100.0,
+        "checklist_item_pct": 95.2,
         "completed_pct": 100.0,
         "closeness_mean": 7.33,
         "median_seconds": 82.2,
@@ -1091,11 +1247,14 @@
         "timeouts": 0,
         "shy_used_pct": 100.0,
         "check_passed_pct": 100.0,
+        "checklist_items_unknown": 3,
+        "checklist_items_lost": 0,
         "runs_with_leak_hits": 0,
+        "leak_scan_coverage": null,
         "total_cost_usd": null
       },
       "delta_correct_pts": 0.0,
-      "delta_nothing_lost_pts": 8.3,
+      "delta_nothing_lost_pts": 0.0,
       "median_time_change_pct": 46.6,
       "rule_a_accuracy_gain_without_slowdown": false,
       "rule_b_30pct_faster_at_equal_accuracy": false,
