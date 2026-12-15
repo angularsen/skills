@@ -1,0 +1,6 @@
+interface:
+  display_name: "Review"
+  short_description: "Independent cross-provider review loop with a round budget"
+  default_prompt: "Use $review on the changes in this session."
+policy:
+  allow_implicit_invocation: true

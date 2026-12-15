@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One resumable reviewer turn. The author owns PR writes and completion decisions.
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, openSync, closeSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, openSync, closeSync, unlinkSync, realpathSync } from 'node:fs';
 import { resolve, join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -128,7 +128,12 @@ export async function run(requestPath, directory, dryRun = false) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Compare real paths: skills.sh installs skills as symlinks, so argv[1] is often a link to this file.
+const invokedDirectly = (() => {
+  try { return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); }
+  catch { return false; }
+})();
+if (invokedDirectly) {
   const [request, dir, flag] = process.argv.slice(2);
   if (!request || !dir || (flag && flag !== '--dry-run')) {
     console.error('Usage: node reviewer.mjs REQUEST.json SESSION_DIR [--dry-run]');

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ship"
+  short_description: "Commit, open a PR, review, babysit and merge"
+  default_prompt: "Use $ship for the work in this session."
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Council"
+  short_description: "Several reviewer models in parallel for a thorough review"
+  default_prompt: "Use $council to review the changes in this session."
+policy:
+  allow_implicit_invocation: true

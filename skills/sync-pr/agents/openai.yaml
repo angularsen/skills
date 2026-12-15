@@ -1,0 +1,6 @@
+interface:
+  display_name: "Sync PR"
+  short_description: "Update a PR with the base branch and check it still makes sense"
+  default_prompt: "Use $sync-pr on the PR for this branch."
+policy:
+  allow_implicit_invocation: true

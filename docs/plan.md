@@ -43,7 +43,7 @@ From about 1,940 of my messages to agents (mid-November to 9 December 2026), T3 
 - Stops for a human only for: irreversible or production-affecting steps beyond the merge (data migrations, destructive SQL, spending money); a product or UX choice nothing specifies; a reviewer disagreement open after two exchanges; the review budget exhausted with blockers; changing CI, branch protection or security settings; anything sent outside the team. Other decisions are made and recorded in the PR description.
 - Visual proof: any UI/UX change gets before/after screenshots side by side (video when motion or long flows matter), uploaded with `gh pr create|edit|comment --attach` (gh 2.99+); an orphan `pr-assets` branch only where `--attach` is unavailable. Repo guidelines set the viewport (for example modern mobile first for a consumer app, desktop for an admin UI, both when unclear or when both layouts change). The agent checks the result against the repo's design guidelines and lists deviations.
 - `sync-pr` (adapted from tstack `modernize`): list what changed on the default branch since the last sync, highlighting commits that touch the PR's files or concepts; update the branch the repo's way (merge for squash repos, rebase for linear ones; conflicts via `shy` or plain resolution, per the benchmark); then judge CONTINUE / REWORK / CLOSE / DECIDE with a 15-second summary. Babysit runs it when a PR is behind or conflicted. `squash-branch` becomes its optional "and squash" step and is archived.
-- Personal `pr` fallback for repos without one, with tstack `file-pr`'s problem-first, short format.
+- PR description fallback for repos without a `pr` skill, with tstack `file-pr`'s problem-first, short format, as a reference inside `ship` (a personal skill named `pr` would shadow the repos' own `pr` skills).
 
 ### Sessions
 - `wrap-up` (replaces `retro`): inventory what the session owns, classify outstanding vs follow-up, recap with recommended next steps and decisions, offer resolve / park / discard all, save anything recoverable for 7 days, clean up, propose learnings, settle.
@@ -67,8 +67,8 @@ From about 1,940 of my messages to agents (mid-November to 9 December 2026), T3 
 
 | PR | Repo | Contents | Status |
 |---|---|---|---|
-| A | skills | `wrap-up`, `agent-footer`, global instructions + bootstrap, archive (`retro`), candidates, this plan | in progress |
-| B | skills | `review`, `council`, `reviewers.yaml`, babysit split and hardening, `sync-pr`, `ship`, `pr` fallback, visual proof; archive `squash-branch` | after A |
+| A | skills | `wrap-up`, `agent-footer`, global instructions + bootstrap, archive (`retro`), candidates, this plan | merged (#7) |
+| B | skills | `review`, `council`, `reviewers.yaml`, babysit split and hardening, `sync-pr`, `ship`, `pr` fallback, visual proof; archive `squash-branch` | in progress |
 | C | skills | `skill-usage`, private metrics repo, baseline, two-week schedule | after B |
 | D | wiki | setup script, `pr` rules, company rules, teammate install note | parallel with B |
 | F | skills | `shy` benchmark | after A |
