@@ -22,10 +22,19 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Self = Join-Path $Root 'scripts\bootstrap.ps1'
 $Source = if ($Local) { $Root } else { 'angularsen/skills' }
 $TaskName = 'skills-bootstrap-update'
-$Python = if (Get-Command python3 -ErrorAction SilentlyContinue) { 'python3' } else { 'python' }
+# The first Python that actually runs: the Microsoft Store 'python3' alias only opens the Store when Store Python is absent.
+function Resolve-Python {
+  foreach ($c in @(@('py', '-3'), @('python3'), @('python'))) {
+    if (-not (Get-Command $c[0] -ErrorAction SilentlyContinue)) { continue }
+    $exe = & $c[0] @($c | Select-Object -Skip 1) -c 'import sys; print(sys.executable)' 2>$null
+    if ($LASTEXITCODE -eq 0 -and $exe) { return ($exe | Select-Object -Last 1).Trim() }
+  }
+  throw 'Missing: a working Python 3 (py, python3 or python)'
+}
+$Python = Resolve-Python
 
 function Test-Tools {
-  foreach ($t in 'git', 'node', 'npx', $Python) {
+  foreach ($t in 'git', 'node', 'npx') {
     if (-not (Get-Command $t -ErrorAction SilentlyContinue)) { throw "Missing: $t" }
   }
   if (Get-Command gh -ErrorAction SilentlyContinue) {
@@ -77,6 +86,15 @@ switch ($Action) {
       Get-ChildItem $trash -Directory | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) } | Remove-Item -Recurse -Force
     }
     Test-Tools; Update-Clone; Install-Skills; Remove-Archived; Install-Instructions
+    # Every two weeks: count skill usage (counts only) into ~/.agents/metrics, pushed when that is a clone
+    # of the private metrics repo (override with SKILLS_METRICS_REPO); skipped quietly without access.
+    $metrics = Join-Path $HOME '.agents\metrics'
+    if (-not (Test-Path $metrics)) {
+      $repo = if ($env:SKILLS_METRICS_REPO) { $env:SKILLS_METRICS_REPO } else { 'angularsen/agent-metrics' }
+      git clone -q "https://github.com/$repo" $metrics 2>$null
+    }
+    & $Python (Join-Path $Root 'skills\skill-usage\scripts\skill-usage.py') --if-due 14 --publish
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'skill usage snapshot failed' }
   }
   'unschedule' { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue; Write-Host 'Weekly update removed' }
   'status' {

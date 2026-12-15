@@ -12,7 +12,7 @@ git clone https://github.com/angularsen/skills ~/dev/my/skills
 # Windows: .\scripts\bootstrap.ps1
 ```
 
-It installs every skill in `skills/` globally for Claude Code and Codex, uninstalls skills moved to `archive/`, writes [global/AGENTS.md](global/AGENTS.md) into a managed block of `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` (anything outside the block is kept, so put machine-specific notes there), and schedules a weekly update that pulls the clone and repeats those steps. `bootstrap.sh status` shows what is installed; `--local` installs from the clone to try unpublished changes. See [docs/plan.md](docs/plan.md) for where this repo is heading and [candidates.md](candidates.md) for skills under consideration.
+It installs every skill in `skills/` globally for Claude Code and Codex, uninstalls skills moved to `archive/`, writes [global/AGENTS.md](global/AGENTS.md) into a managed block of `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` (anything outside the block is kept, so put machine-specific notes there), and schedules a weekly update that pulls the clone and repeats those steps, and every two weeks records a `skill-usage` snapshot (counts only) in `~/.agents/metrics`. `bootstrap.sh status` shows what is installed; `--local` installs from the clone to try unpublished changes. See [docs/plan.md](docs/plan.md) for where this repo is heading and [candidates.md](candidates.md) for skills under consideration.
 
 ## Install
 
@@ -127,6 +127,7 @@ Agents pick it up when asked to "reply on Slack" or "notify on Slack when deploy
 | [council](skills/council/) | Several reviewer models in parallel for a thorough review |
 | [babysit-pr](skills/babysit-pr/) | Drive existing PRs through comments, CI and conflicts to a squash merge |
 | [sync-pr](skills/sync-pr/) | Update a PR with its base and check it still makes sense; squash on request |
+| [skill-usage](skills/skill-usage/) | Count skill use and repeated instructions from transcripts; propose archive, merge or new skills |
 | [clonvex-dev-setup](skills/clonvex-dev-setup/) | Bootstrap a Clerk + Convex project with local and cloud dev modes (framework-agnostic) |
 | [slack-voice](skills/slack-voice/) | Post Slack messages in your voice with an agent/session footer |
 | [shy](skills/shy/) | Analyze and resolve Git merge/rebase conflicts with generated 3-way diffs and careful rebase scope checks |

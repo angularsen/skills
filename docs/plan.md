@@ -50,7 +50,7 @@ From about 1,940 of my messages to agents (mid-November to 9 December 2026), T3 
 - Global instructions in `global/AGENTS.md`, written into a managed block of `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` by `scripts/bootstrap`; machine-specific notes live outside the block.
 
 ### Measurement
-- `skill-usage`: scans Claude/Codex transcripts and T3 threads, writes counts only (invocations per skill, outcomes, counts per named phrase category, never quoted messages) to `~/.agents/metrics/<date>.json` and a private metrics repo. Runs every two weeks and on request; compares with the previous snapshot and proposes archive, merge or new skills. The first run records the numbers above as the baseline.
+- `skill-usage`: scans Claude/Codex transcripts (T3 threads run through them), writes counts only (invocations and sessions per skill, counts per named phrase category, never quoted messages) to `~/.agents/metrics/<date>-<machine>.json`, a clone of the private `agent-metrics` repo. The bootstrap's weekly update snapshots every two weeks; the skill compares snapshots across machines and proposes archive, merge, improve or new skills. The numbers above are the baseline, next to a measured snapshot of the same window.
 
 ### Shy benchmark
 `shy` stays only if it clearly beats plain agent conflict resolution: on the complex and horrendous tiers, ≥15 points better on correctness and nothing-lost without being slower, or ≥30% faster at equal accuracy.
@@ -68,9 +68,9 @@ From about 1,940 of my messages to agents (mid-November to 9 December 2026), T3 
 | PR | Repo | Contents | Status |
 |---|---|---|---|
 | A | skills | `wrap-up`, `agent-footer`, global instructions + bootstrap, archive (`retro`), candidates, this plan | merged (#7) |
-| B | skills | `review`, `council`, `reviewers.yaml`, babysit split and hardening, `sync-pr`, `ship`, `pr` fallback, visual proof; archive `squash-branch` | in progress |
-| C | skills | `skill-usage`, private metrics repo, baseline, two-week schedule | after B |
-| D | wiki | setup script, `pr` rules, company rules, teammate install note | parallel with B |
+| B | skills | `review`, `council`, `reviewers.yaml`, babysit split and hardening, `sync-pr`, `ship`, `pr` fallback, visual proof; archive `squash-branch` | merged (#8) |
+| C | skills | `skill-usage`, private metrics repo, baseline, two-week schedule | in progress |
+| D | wiki | setup script, `pr` rules, company rules, teammate install note | pushed to wiki main |
 | F | skills | `shy` benchmark | after A |
 | E | work repos | monorepo cleanup and `ship-conventions`, admin and app setup | after D and F |
 
