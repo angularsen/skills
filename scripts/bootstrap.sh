@@ -135,6 +135,13 @@ PY
   esac
 }
 
+# Every two weeks: count skill usage (counts only) into ~/.agents/metrics and push it to the private metrics
+# repo (see skill-usage.py). A failure here never fails the update.
+usage_snapshot() {
+  say "Skill usage"
+  python3 "$ROOT/skills/skill-usage/scripts/skill-usage.py" --if-due 14 --publish || echo "skill usage snapshot failed" >&2
+}
+
 unschedule() {
   case "$(uname -s)" in
     Darwin) launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true; rm -f "$PLIST" ;;
@@ -153,7 +160,8 @@ case "$ACTION" in
     [ "$SCHEDULE" = 0 ] || schedule
     ;;
   update)
-    prune_recovery; check_tools; pull_clone; install_skills; remove_archived; install_instructions ;;
+    prune_recovery; check_tools; pull_clone; install_skills; remove_archived; install_instructions
+    usage_snapshot ;;
   unschedule) unschedule ;;
   status)
     npx --yes skills list --global 2>/dev/null || true

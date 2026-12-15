@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill usage"
+  short_description: "Count skill use and repeated instructions; propose archive, merge or new skills"
+  default_prompt: "Review my skill usage."
