@@ -121,7 +121,7 @@ function Get-MainCheckouts([string]$Path, [int]$Depth = 3) {
     if ($Depth -lt 0) { return }
     $git = Join-Path $Path ".git"
     if (Test-Path $git -PathType Container) { return $Path }
-    if (Test-Path $git) { return }
+    if ((Test-Path $git) -or $Depth -eq 0) { return }
     foreach ($sub in Get-Subdirs $Path) { Get-MainCheckouts $sub.FullName ($Depth - 1) }
 }
 
@@ -131,7 +131,9 @@ function Get-CodeCheckouts {
         if (-not (Test-Path $r)) { continue }
         foreach ($repo in Get-MainCheckouts $r) {
             git -C $repo worktree list --porcelain 2>$null | Where-Object { $_ -like "worktree *" } |
-                Select-Object -Skip 1 | ForEach-Object { [IO.Path]::GetFullPath($_.Substring(9)) }
+                Select-Object -Skip 1 | ForEach-Object { [IO.Path]::GetFullPath($_.Substring(9)) } |
+                # A linked worktree has a .git file; a stale registration may now point at an independent clone.
+                Where-Object { Test-Path (Join-Path $_ ".git") -PathType Leaf }
         }
     }
 }

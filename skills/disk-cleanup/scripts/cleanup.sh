@@ -85,14 +85,15 @@ is_idle() {
   [ -z "$(find "$wt" \( -name .git -o "${BUILD[@]}" \) -prune -o -type f -mmin -"$IDLE_MIN" -print -quit 2>/dev/null)" ]
 }
 
+# Build output folders in a checkout, NUL-separated. -mindepth 1 keeps the checkout itself out.
 build_dirs() {
-  local wt=$1
-  find "$wt" -name .git -prune -o -type d \( "${GENERIC[@]}" \) -prune -print 2>/dev/null
+  local wt=$1 d
+  find "$wt" -mindepth 1 -name .git -prune -o -type d \( "${GENERIC[@]}" \) -prune -print0 2>/dev/null
   # .NET output only next to a project file, so tracked bin/ folders survive.
-  find "$wt" \( -name .git -o "${GENERIC[@]}" \) -prune -o -type d \( -name bin -o -name obj \) -prune -print 2>/dev/null |
-    while IFS= read -r d; do compgen -G "$(dirname "$d")/*.*proj" >/dev/null && echo "$d"; done
-  find "$wt" \( -name .git -o "${GENERIC[@]}" \) -prune -o -type d \( -path '*/android/build' -o -path '*/android/app/build' \
-    -o -path '*/android/.gradle' -o -path '*/ios/build' \) -prune -print 2>/dev/null
+  find "$wt" -mindepth 1 \( -name .git -o "${GENERIC[@]}" \) -prune -o -type d \( -name bin -o -name obj \) -prune -print0 2>/dev/null |
+    while IFS= read -r -d '' d; do compgen -G "$(dirname "$d")/*.*proj" >/dev/null && printf '%s\0' "$d"; done
+  find "$wt" -mindepth 1 \( -name .git -o "${GENERIC[@]}" \) -prune -o -type d \( -path '*/android/build' -o -path '*/android/app/build' \
+    -o -path '*/android/.gradle' -o -path '*/ios/build' \) -prune -print0 2>/dev/null
 }
 
 # Checkouts under the agent roots, skipping submodules and checkouts nested in one already listed.
@@ -113,8 +114,10 @@ code_checkouts() {
   local root git
   for root in ${CODE_ROOTS[@]+"${CODE_ROOTS[@]}"}; do
     [ -d "$root" ] || continue
-    find "$root" -maxdepth 3 -name .git -type d -prune -print 2>/dev/null | while IFS= read -r git; do
-      git -C "$(dirname "$git")" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | tail -n +2
+    find "$root" -maxdepth 4 -name .git -type d -prune -print 2>/dev/null | while IFS= read -r git; do
+      git -C "$(dirname "$git")" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | tail -n +2 |
+        # A linked worktree has a .git file; a stale registration may now point at an independent clone.
+        while IFS= read -r wt; do [ -f "$wt/.git" ] && echo "$wt"; done
     done
   done
 }
@@ -125,14 +128,15 @@ while IFS= read -r wt; do
   case "$seen" in *$'\n'"$wt"$'\n'*) continue ;; esac
   seen+="$wt"$'\n'
   if ! is_idle "$wt"; then active=$((active + 1)); continue; fi
-  dirs=$(build_dirs "$wt")
-  [ -z "$dirs" ] && continue
+  dirs=()
+  while IFS= read -r -d '' d; do dirs+=("$d"); done < <(build_dirs "$wt")
+  [ ${#dirs[@]} -eq 0 ] && continue
   cleaned=$((cleaned + 1))
   if [ $DRY = 1 ]; then
-    log "Would clean $wt:"; echo "$dirs" | sed 's/^/    /'
+    log "Would clean $wt:"; printf '    %s\n' "${dirs[@]}"
   else
-    echo "$dirs" | while IFS= read -r d; do rm -rf "$d"; done
-    log "Cleaned $wt ($(echo "$dirs" | wc -l | tr -d ' ') folders)"
+    rm -rf -- "${dirs[@]}"
+    log "Cleaned $wt (${#dirs[@]} folders)"
   fi
 done < <(root_checkouts; code_checkouts)
 log "Checkouts: $cleaned $([ $DRY = 1 ] && echo 'to clean' || echo cleaned), $active active"
