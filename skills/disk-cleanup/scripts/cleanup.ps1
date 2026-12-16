@@ -136,6 +136,7 @@ function Get-CodeCheckouts {
         if (-not (Test-Path $r)) { continue }
         foreach ($repo in Get-MainCheckouts $r) {
             $common = Get-CommonDir $repo
+            if (-not $common) { continue }
             git -C $repo worktree list --porcelain 2>$null | Where-Object { $_ -like "worktree *" } |
                 Select-Object -Skip 1 | ForEach-Object { [IO.Path]::GetFullPath($_.Substring(9)) } |
                 # A stale registration may now hold an independent clone: require the same Git repository.

@@ -143,8 +143,9 @@ while IFS= read -r wt; do
   if [ $DRY = 1 ]; then
     log "Would clean $wt:"; printf '    %s\n' "${dirs[@]}"
   else
-    for d in "${dirs[@]}"; do rm -rf -- "$d" || log "Could not remove $d"; done
-    log "Cleaned $wt (${#dirs[@]} folders)"
+    failed=0
+    for d in "${dirs[@]}"; do rm -rf -- "$d" || { log "Could not remove $d"; failed=$((failed + 1)); }; done
+    log "Cleaned $wt ($((${#dirs[@]} - failed)) folders$([ $failed -gt 0 ] && echo ", $failed failed"))"
   fi
 done < <(root_checkouts; code_checkouts)
 log "Checkouts: $cleaned $([ $DRY = 1 ] && echo 'to clean' || echo cleaned), $active active"
