@@ -335,14 +335,19 @@ def git(repo: Path, *args, check=False):
     return r
 
 
+def gh(*args):
+    """gh against github.com, where the metrics repo is cloned from, whatever GH_HOST says."""
+    return subprocess.run(["gh", *args], capture_output=True, text=True, env={**os.environ, "GH_HOST": "github.com"})
+
+
 def metrics_repo() -> str | None:
-    """SKILLS_METRICS_REPO, else <signed-in GitHub user>/agent-metrics: never a repo owned by someone else."""
+    """SKILLS_METRICS_REPO if set, else agent-metrics under the GitHub user gh is signed in to."""
     repo = os.environ.get("SKILLS_METRICS_REPO", "").strip()
     if repo:
         return repo
     if not shutil.which("gh"):
         return None
-    r = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True)
+    r = gh("api", "user", "--jq", ".login")
     login = r.stdout.strip()
     if r.returncode != 0 or not re.fullmatch(r"[A-Za-z0-9-]+", login):
         print("not published: could not read the signed-in GitHub user (gh auth status)", file=sys.stderr)
@@ -354,10 +359,13 @@ def private_repo(repo: str) -> bool:
     if not shutil.which("gh"):
         print("not published: gh is required to confirm the metrics repo is private", file=sys.stderr)
         return False
-    r = subprocess.run(["gh", "repo", "view", repo, "--json", "visibility", "--jq", ".visibility"],
-                       capture_output=True, text=True)
-    if r.returncode != 0 or r.stdout.strip() != "PRIVATE":
+    r = gh("repo", "view", repo, "--json", "nameWithOwner,visibility", "--jq", '"\\(.nameWithOwner) \\(.visibility)"')
+    if r.returncode != 0 or r.stdout.split()[1:] != ["PRIVATE"]:
         print(f"not published: {repo} is not a private repo you can access", file=sys.stderr)
+        return False
+    # A renamed or transferred repo redirects; publish only to the repo that was asked for.
+    if r.stdout.split()[0].lower() != repo.lower():
+        print(f"not published: {repo} now redirects to {r.stdout.split()[0]}", file=sys.stderr)
         return False
     return True
 

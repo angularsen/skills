@@ -250,13 +250,33 @@ class MetricsRepoTest(unittest.TestCase):
         run.assert_not_called()
 
     def test_default_is_the_signed_in_users_repo(self):
-        repo, _ = self.run_with({}, login="someone")
+        repo, run = self.run_with({"GH_HOST": "ghe.example.com"}, login="someone")
         self.assertEqual(repo, "someone/agent-metrics")
+        self.assertEqual(run.call_args.kwargs["env"]["GH_HOST"], "github.com")
 
     def test_no_repo_when_gh_is_missing_or_signed_out(self):
         self.assertIsNone(self.run_with({}, gh=False)[0])
         self.assertIsNone(self.run_with({}, rc=1, login="")[0])
         self.assertIsNone(self.run_with({}, login="bad/login")[0])
+
+
+class PrivateRepoTest(unittest.TestCase):
+    def check(self, stdout, rc=0, repo="me/agent-metrics"):
+        result = SimpleNamespace(returncode=rc, stdout=stdout, stderr="")
+        with mock.patch.dict(os.environ, {"GH_HOST": "ghe.example.com"}), \
+                mock.patch.object(su.shutil, "which", return_value="/bin/gh"), \
+                mock.patch.object(su.subprocess, "run", return_value=result) as run:
+            ok = su.private_repo(repo)
+        self.assertEqual(run.call_args.kwargs["env"]["GH_HOST"], "github.com")  # never the enterprise host
+        return ok
+
+    def test_private_repo_with_the_requested_name_passes(self):
+        self.assertTrue(self.check("Me/Agent-Metrics PRIVATE\n"))
+
+    def test_public_missing_or_redirected_repos_fail(self):
+        self.assertFalse(self.check("me/agent-metrics PUBLIC\n"))
+        self.assertFalse(self.check("", rc=1))
+        self.assertFalse(self.check("someone-else/agent-metrics PRIVATE\n"))
 
 
 if __name__ == "__main__":
