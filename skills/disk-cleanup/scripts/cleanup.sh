@@ -82,7 +82,7 @@ is_idle() {
   if [ -f "$wt/.git" ]; then gitdir=$(sed -n 's/^gitdir: //p' "$wt/.git"); else gitdir="$wt/.git"; fi
   index="$gitdir/index"
   [ -f "$index" ] && [ -n "$(find "$index" -mmin -"$IDLE_MIN" 2>/dev/null)" ] && return 1
-  [ -z "$(find "$wt" \( -name .git -o "${BUILD[@]}" \) -prune -o -type f -mmin -"$IDLE_MIN" -print -quit 2>/dev/null)" ]
+  [ -z "$(find "$wt" -mindepth 1 \( -name .git -o "${BUILD[@]}" \) -prune -o -type f -mmin -"$IDLE_MIN" -print -quit 2>/dev/null)" ]
 }
 
 # Build output folders in a checkout, NUL-separated. -mindepth 1 keeps the checkout itself out.
@@ -109,15 +109,23 @@ root_checkouts() {
   done
 }
 
+git_common_dir() {
+  local dir
+  dir=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && (cd "$dir" && pwd -P)
+}
+
 # Linked worktrees of the main checkouts under the code roots. The main checkouts themselves are skipped.
 code_checkouts() {
   local root git
   for root in ${CODE_ROOTS[@]+"${CODE_ROOTS[@]}"}; do
     [ -d "$root" ] || continue
     find "$root" -maxdepth 4 -name .git -type d -prune -print 2>/dev/null | while IFS= read -r git; do
+      common=$(cd "$git" && pwd -P)
       git -C "$(dirname "$git")" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | tail -n +2 |
-        # A linked worktree has a .git file; a stale registration may now point at an independent clone.
-        while IFS= read -r wt; do [ -f "$wt/.git" ] && echo "$wt"; done
+        # A stale registration may now hold an independent clone: require the same Git repository.
+        while IFS= read -r wt; do
+          [ -f "$wt/.git" ] && [ "$(git_common_dir "$wt")" = "$common" ] && echo "$wt"
+        done
     done
   done
 }
@@ -135,7 +143,7 @@ while IFS= read -r wt; do
   if [ $DRY = 1 ]; then
     log "Would clean $wt:"; printf '    %s\n' "${dirs[@]}"
   else
-    rm -rf -- "${dirs[@]}"
+    for d in "${dirs[@]}"; do rm -rf -- "$d" || log "Could not remove $d"; done
     log "Cleaned $wt (${#dirs[@]} folders)"
   fi
 done < <(root_checkouts; code_checkouts)

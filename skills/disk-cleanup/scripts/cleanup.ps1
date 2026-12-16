@@ -125,15 +125,21 @@ function Get-MainCheckouts([string]$Path, [int]$Depth = 3) {
     foreach ($sub in Get-Subdirs $Path) { Get-MainCheckouts $sub.FullName ($Depth - 1) }
 }
 
+function Get-CommonDir([string]$Path) {
+    $dir = git -C $Path rev-parse --path-format=absolute --git-common-dir 2>$null
+    if ($LASTEXITCODE -eq 0 -and $dir) { (Get-Item -LiteralPath $dir -Force).FullName.TrimEnd("\", "/") }
+}
+
 # Linked worktrees of the main checkouts under the code roots. The main checkouts themselves are skipped.
 function Get-CodeCheckouts {
     foreach ($r in $CodeRoot) {
         if (-not (Test-Path $r)) { continue }
         foreach ($repo in Get-MainCheckouts $r) {
+            $common = Get-CommonDir $repo
             git -C $repo worktree list --porcelain 2>$null | Where-Object { $_ -like "worktree *" } |
                 Select-Object -Skip 1 | ForEach-Object { [IO.Path]::GetFullPath($_.Substring(9)) } |
-                # A linked worktree has a .git file; a stale registration may now point at an independent clone.
-                Where-Object { Test-Path (Join-Path $_ ".git") -PathType Leaf }
+                # A stale registration may now hold an independent clone: require the same Git repository.
+                Where-Object { (Test-Path (Join-Path $_ ".git") -PathType Leaf) -and (Get-CommonDir $_) -eq $common }
         }
     }
 }
