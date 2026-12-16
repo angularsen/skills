@@ -62,19 +62,19 @@ npx skills add angularsen/skills --skill disk-cleanup --agent claude-code codex 
 
 Invoke with `$disk-cleanup` in Codex, `/disk-cleanup` in Claude Code, or ask to free disk space. The agent runs the bundled script, then asks before clearing package caches, removing whole worktrees or restarting Docker.
 
-Set up periodic cleanup, every 6 hours by default, from the installed skill folder:
+Set up periodic cleanup, every 6 hours by default, from the installed skill folder. Pass the folders where you keep repositories as code roots, so worktrees inside them (`.claude/worktrees`, `.worktrees`, sibling folders) are cleaned too:
 
 ```bash
 # macOS (launchd) or Linux (crontab)
-bash ~/.agents/skills/disk-cleanup/scripts/schedule.sh install
+bash ~/.agents/skills/disk-cleanup/scripts/schedule.sh install -- --code-root ~/dev
 ```
 
 ```powershell
 # Windows (Task Scheduler)
-& "$HOME\.agents\skills\disk-cleanup\scripts\schedule.ps1" install
+& "$HOME\.agents\skills\disk-cleanup\scripts\schedule.ps1" install -CleanupArgs '-CodeRoot', 'X:\'
 ```
 
-The scheduled run deletes only rebuildable build output (`node_modules`, `.next`, .NET `bin`/`obj`, native builds) in Git checkouts under `~/.t3/worktrees`, `~/.codex/worktrees` and `~/conductor/workspaces` that have been idle for 24 hours, and Docker images and build cache unused for 7 days. It never removes source, uncommitted changes, containers or volumes. Use `status` or `uninstall` in place of `install`, and run `cleanup.sh --dry-run` (`cleanup.ps1 -DryRun`) to preview.
+The scheduled run deletes only rebuildable build output (`node_modules`, `.next`, .NET `bin`/`obj`, native builds) in Git checkouts under `~/.t3/worktrees`, `~/.codex/worktrees` and `~/conductor/workspaces`, and in linked worktrees of repositories under the code roots, that have been idle for 24 hours, and Docker images and build cache unused for 7 days. It never removes source, uncommitted changes, containers or volumes. Use `status` or `uninstall` in place of `install`, and run `cleanup.sh --dry-run` (`cleanup.ps1 -DryRun`) to preview.
 
 ## Wrap up
 

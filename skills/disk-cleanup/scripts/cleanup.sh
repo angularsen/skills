@@ -10,8 +10,12 @@
 # --docker-age. Containers, running or stopped, and volumes are never removed.
 #
 # Usage: cleanup.sh [--dry-run] [--idle-hours N] [--docker-age 168h] [--no-docker] [--root DIR]...
+#                   [--code-root DIR]...
 # Roots default to ~/.t3/worktrees, ~/.codex/worktrees and ~/conductor/workspaces, or the
 # colon-separated DISK_CLEANUP_ROOTS. --root replaces the defaults.
+# --code-root (or colon-separated DISK_CLEANUP_CODE_ROOTS) adds the linked worktrees of every
+# repository up to 3 levels below DIR, wherever they live (.claude/worktrees, .worktrees, sibling
+# folders). Main checkouts are never cleaned.
 
 set -u
 
@@ -20,6 +24,7 @@ IDLE_HOURS=24
 DOCKER_AGE=168h
 DOCKER=1
 ROOTS=()
+CODE_ROOTS=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -28,7 +33,8 @@ while [ $# -gt 0 ]; do
     --docker-age) DOCKER_AGE=$2; shift ;;
     --no-docker) DOCKER=0 ;;
     --root) ROOTS+=("$2"); shift ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --code-root) CODE_ROOTS+=("$2"); shift ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -40,6 +46,9 @@ if [ ${#ROOTS[@]} -eq 0 ]; then
   else
     ROOTS=("$HOME/.t3/worktrees" "$HOME/.codex/worktrees" "$HOME/conductor/workspaces")
   fi
+fi
+if [ ${#CODE_ROOTS[@]} -eq 0 ] && [ -n "${DISK_CLEANUP_CODE_ROOTS:-}" ]; then
+  IFS=: read -r -a CODE_ROOTS <<< "$DISK_CLEANUP_CODE_ROOTS"
 fi
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
@@ -86,27 +95,46 @@ build_dirs() {
     -o -path '*/android/.gradle' -o -path '*/ios/build' \) -prune -print 2>/dev/null
 }
 
-cleaned=0; active=0
-for root in "${ROOTS[@]}"; do
-  [ -d "$root" ] || continue
-  last=""
-  while IFS= read -r git; do
-    wt=$(dirname "$git")
-    # Skip submodules and nested checkouts inside a checkout already handled.
-    [ -n "$last" ] && case "$wt" in "$last"/*) continue ;; esac
-    last=$wt
-    if ! is_idle "$wt"; then active=$((active + 1)); continue; fi
-    dirs=$(build_dirs "$wt")
-    [ -z "$dirs" ] && continue
-    cleaned=$((cleaned + 1))
-    if [ $DRY = 1 ]; then
-      log "Would clean $wt:"; echo "$dirs" | sed 's/^/    /'
-    else
-      echo "$dirs" | while IFS= read -r d; do rm -rf "$d"; done
-      log "Cleaned $wt ($(echo "$dirs" | wc -l | tr -d ' ') folders)"
-    fi
-  done < <(find "$root" -maxdepth 4 -name .git \( -type f -o -type d \) -prune -print 2>/dev/null | sort)
-done
+# Checkouts under the agent roots, skipping submodules and checkouts nested in one already listed.
+root_checkouts() {
+  local root last=""
+  for root in "${ROOTS[@]}"; do
+    [ -d "$root" ] || continue
+    while IFS= read -r git; do
+      wt=$(dirname "$git")
+      [ -n "$last" ] && case "$wt" in "$last"/*) continue ;; esac
+      last=$wt; echo "$wt"
+    done < <(find "$root" -maxdepth 4 -name .git \( -type f -o -type d \) -prune -print 2>/dev/null | sort)
+  done
+}
+
+# Linked worktrees of the main checkouts under the code roots. The main checkouts themselves are skipped.
+code_checkouts() {
+  local root git
+  for root in ${CODE_ROOTS[@]+"${CODE_ROOTS[@]}"}; do
+    [ -d "$root" ] || continue
+    find "$root" -maxdepth 3 -name .git -type d -prune -print 2>/dev/null | while IFS= read -r git; do
+      git -C "$(dirname "$git")" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | tail -n +2
+    done
+  done
+}
+
+cleaned=0; active=0; seen=$'\n'
+while IFS= read -r wt; do
+  [ -d "$wt" ] || continue
+  case "$seen" in *$'\n'"$wt"$'\n'*) continue ;; esac
+  seen+="$wt"$'\n'
+  if ! is_idle "$wt"; then active=$((active + 1)); continue; fi
+  dirs=$(build_dirs "$wt")
+  [ -z "$dirs" ] && continue
+  cleaned=$((cleaned + 1))
+  if [ $DRY = 1 ]; then
+    log "Would clean $wt:"; echo "$dirs" | sed 's/^/    /'
+  else
+    echo "$dirs" | while IFS= read -r d; do rm -rf "$d"; done
+    log "Cleaned $wt ($(echo "$dirs" | wc -l | tr -d ' ') folders)"
+  fi
+done < <(root_checkouts; code_checkouts)
 log "Checkouts: $cleaned $([ $DRY = 1 ] && echo 'to clean' || echo cleaned), $active active"
 
 if [ $DOCKER = 1 ] && command -v docker >/dev/null; then
