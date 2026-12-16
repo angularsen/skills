@@ -139,12 +139,13 @@ while IFS= read -r wt; do
   dirs=()
   while IFS= read -r -d '' d; do dirs+=("$d"); done < <(build_dirs "$wt")
   [ ${#dirs[@]} -eq 0 ] && continue
-  cleaned=$((cleaned + 1))
   if [ $DRY = 1 ]; then
+    cleaned=$((cleaned + 1))
     log "Would clean $wt:"; printf '    %s\n' "${dirs[@]}"
   else
     failed=0
     for d in "${dirs[@]}"; do rm -rf -- "$d" || { log "Could not remove $d"; failed=$((failed + 1)); }; done
+    [ $failed -lt ${#dirs[@]} ] && cleaned=$((cleaned + 1))
     log "Cleaned $wt ($((${#dirs[@]} - failed)) folders$([ $failed -gt 0 ] && echo ", $failed failed"))"
   fi
 done < <(root_checkouts; code_checkouts)
