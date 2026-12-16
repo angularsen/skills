@@ -15,6 +15,18 @@ export function validateRequest(r) {
   if (r.model.startsWith('-')) throw Error('Invalid model');
 }
 
+// Denied even when the user's own settings allow them: a reviewer reads, it never writes or publishes.
+export const CLAUDE_DENY = [
+  'Edit', 'Write', 'NotebookEdit',
+  ...['push', 'commit', 'merge', 'rebase', 'reset', 'checkout', 'switch', 'restore', 'stash', 'tag', 'branch',
+    'cherry-pick', 'revert', 'am', 'apply', 'clean', 'rm', 'mv', 'worktree', 'submodule', 'config', 'remote',
+    'update-ref', 'gc', 'prune'].map(c => `Bash(git ${c}:*)`),
+  ...['pr merge', 'pr comment', 'pr review', 'pr edit', 'pr close', 'pr reopen', 'pr ready', 'pr create',
+    'pr checkout', 'issue', 'api', 'release', 'repo', 'workflow', 'run', 'secret', 'variable', 'gist', 'label', 'auth']
+    .map(c => `Bash(gh ${c}:*)`),
+  'Bash(az:*)', 'Bash(rm:*)', 'Bash(mv:*)', 'Bash(cp:*)', 'Bash(curl:*)', 'Bash(wget:*)',
+];
+
 export function buildArgs(r, sessionId) {
   validateRequest(r);
   if (r.provider === 'codex') {
@@ -25,7 +37,7 @@ export function buildArgs(r, sessionId) {
   }
   const args = ['--print', '--model', r.model, '--effort', r.effort,
     '--permission-mode', 'plan', '--permission-prompts', 'none',
-    '--tools', 'Read,Glob,Grep,Bash', '--output-format', 'stream-json', '--verbose'];
+    '--tools', 'Read,Glob,Grep,Bash', '--disallowedTools', CLAUDE_DENY.join(','), '--output-format', 'stream-json', '--verbose'];
   return sessionId ? [...args, '--resume', sessionId] : args;
 }
 

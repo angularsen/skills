@@ -21,7 +21,7 @@ Run `node <skill>/scripts/reviewer.mjs REQUEST.json SESSION_DIR --dry-run` to in
 
 Helper passes stdin/arguments without a shell. Windows uses a native executable or Codex npm JavaScript entry point; optional `cli` specifies either. No visible window; logs stay private.
 
-Codex uses read-only sandbox/never approvals; Claude uses plan mode with no permission prompts and restricted built-ins. Existing policies apply; Claude plan mode isn't an OS security boundary. Denied access means the author supplies evidence or reports a limitation, never adds bypass flags or removes nesting guards.
+Codex uses read-only sandbox/never approvals; Claude uses plan mode with no permission prompts (anything that would prompt is denied), restricted built-ins, and a deny list (`CLAUDE_DENY` in the script) for file edits and for git, gh and shell commands that write or publish, which wins over allow rules in the user's own settings. Existing policies apply; Claude plan mode isn't an OS security boundary. Denied access means the author supplies evidence or reports a limitation, never adds bypass flags or removes nesting guards.
 
 Use the host's process handle with bounded polls. Read `status.json`/`result.md`: `returned` means response received, not review passed. `active.lock` prevents concurrent turns. After interruption inspect `process.json`, process status and logs before removing a stale lock. Never duplicate a possibly running child. Failed rounds retain evidence and need a new round ID.
 

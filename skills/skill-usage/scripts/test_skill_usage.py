@@ -234,5 +234,30 @@ class PublishTests(unittest.TestCase):
         self.assertTrue(su.ensure_clone(self.out, "angularsen/agent-metrics"))
 
 
+class MetricsRepoTest(unittest.TestCase):
+    def run_with(self, env, login="someone", rc=0, gh=True):
+        result = SimpleNamespace(returncode=rc, stdout=login + "\n", stderr="")
+        with mock.patch.dict(os.environ, env, clear=False), \
+                mock.patch.object(su.shutil, "which", return_value="/bin/gh" if gh else None), \
+                mock.patch.object(su.subprocess, "run", return_value=result) as run:
+            if "SKILLS_METRICS_REPO" not in env:
+                os.environ.pop("SKILLS_METRICS_REPO", None)
+            return su.metrics_repo(), run
+
+    def test_override_wins_without_calling_gh(self):
+        repo, run = self.run_with({"SKILLS_METRICS_REPO": "org/metrics"})
+        self.assertEqual(repo, "org/metrics")
+        run.assert_not_called()
+
+    def test_default_is_the_signed_in_users_repo(self):
+        repo, _ = self.run_with({}, login="someone")
+        self.assertEqual(repo, "someone/agent-metrics")
+
+    def test_no_repo_when_gh_is_missing_or_signed_out(self):
+        self.assertIsNone(self.run_with({}, gh=False)[0])
+        self.assertIsNone(self.run_with({}, rc=1, login="")[0])
+        self.assertIsNone(self.run_with({}, login="bad/login")[0])
+
+
 if __name__ == "__main__":
     unittest.main()

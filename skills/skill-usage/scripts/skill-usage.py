@@ -15,7 +15,7 @@ saved as DIR/<last day>-<machine>.json (DIR defaults to ~/.agents/metrics). --si
 machine's previous snapshot ended, else 14 days back.
 
 --publish only pushes to a private GitHub repo: SKILLS_METRICS_REPO (owner/name, default
-angularsen/agent-metrics), checked with gh. When DIR is not yet a clone, it clones the repo first (keeping
+<your GitHub login>/agent-metrics), checked with gh. When DIR is not yet a clone, it clones the repo first (keeping
 what is already in DIR), so earlier snapshots from this machine set the window. It commits only snapshot files
 and fails closed: no gh, no access, a public repo, another remote or unexpected staged changes mean no push.
 """
@@ -335,6 +335,21 @@ def git(repo: Path, *args, check=False):
     return r
 
 
+def metrics_repo() -> str | None:
+    """SKILLS_METRICS_REPO, else <signed-in GitHub user>/agent-metrics: never a repo owned by someone else."""
+    repo = os.environ.get("SKILLS_METRICS_REPO", "").strip()
+    if repo:
+        return repo
+    if not shutil.which("gh"):
+        return None
+    r = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True)
+    login = r.stdout.strip()
+    if r.returncode != 0 or not re.fullmatch(r"[A-Za-z0-9-]+", login):
+        print("not published: could not read the signed-in GitHub user (gh auth status)", file=sys.stderr)
+        return None
+    return f"{login}/agent-metrics"
+
+
 def private_repo(repo: str) -> bool:
     if not shutil.which("gh"):
         print("not published: gh is required to confirm the metrics repo is private", file=sys.stderr)
@@ -466,8 +481,10 @@ def main() -> int:
     if not MACHINE.match(a.machine):
         ap.error("--machine: letters, digits and dashes only")
     out = Path(a.out).expanduser()
-    repo = os.environ.get("SKILLS_METRICS_REPO", "angularsen/agent-metrics")
-    ready = a.publish and prepare(out, repo)
+    repo = metrics_repo() if a.publish else None
+    if a.publish and not repo and not shutil.which("gh"):
+        print("not published: gh is required to find the metrics repo", file=sys.stderr)
+    ready = bool(repo) and prepare(out, repo)
     rc = snapshot(a, out)
     # Publish even when no snapshot was due, so one that failed to publish earlier goes out now.
     if ready:
