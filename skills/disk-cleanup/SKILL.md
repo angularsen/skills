@@ -11,11 +11,11 @@ Free disk without losing work. Agent worktrees pile up build output (`node_modul
 
 `scripts/cleanup.sh` (macOS/Linux) and `scripts/cleanup.ps1` (Windows) are safe to run unattended:
 
-- **Checkouts:** Git checkouts under `~/.t3/worktrees`, `~/.codex/worktrees` and `~/conductor/workspaces` are handled by default; `--root`/`-Root` replaces those. A checkout is idle when neither its Git index nor any non-build file changed in 24 hours. In idle checkouts the scripts delete only build output: `node_modules`, `.next`, `.turbo`, `.expo`, `.cxx`, `Pods`, .NET `bin`/`obj` next to a project file, and `android/build`, `android/app/build`, `android/.gradle`, `ios/build`. Source, Git data and uncommitted changes stay.
+- **Checkouts:** Git checkouts under `~/.t3/worktrees`, `~/.codex/worktrees` and `~/conductor/workspaces` are handled by default; `--root`/`-Root` replaces those. `--code-root`/`-CodeRoot` adds the folders where the user keeps repositories (such as `~/dev` or `X:\`): the linked worktrees of every repository up to three levels below it, wherever they live (`.claude/worktrees`, `.worktrees`, sibling folders); main checkouts are never cleaned. A checkout is idle when neither its Git index nor any non-build file changed in 24 hours. In idle checkouts the scripts delete only build output: `node_modules`, `.next`, `.turbo`, `.expo`, `.cxx`, `Pods`, .NET `bin`/`obj` next to a project file, and `android/build`, `android/app/build`, `android/.gradle`, `ios/build`. Source, Git data and uncommitted changes stay.
 - **Docker:** Only if the daemon answers within 20 s. Removes images that no container uses and build cache older than 7 days. Containers, including stopped ones that a stack needs, and volumes are never touched.
 - **Flags:** `--dry-run`/`-DryRun` lists the folders it would delete. A lock prevents overlapping runs.
 
-`scripts/schedule.sh install|uninstall|status` (launchd on macOS, crontab on Linux) and `scripts/schedule.ps1 install|uninstall|status` (Task Scheduler) copy the cleanup script to a stable location and run it every 6 hours. Pass `--every-hours N` / `-EveryHours N`, and cleanup options after `--` / via `-CleanupArgs`. Rerun install after updating the skill.
+`scripts/schedule.sh install|uninstall|status` (launchd on macOS, crontab on Linux) and `scripts/schedule.ps1 install|uninstall|status` (Task Scheduler) copy the cleanup script to a stable location and run it every 6 hours. Pass `--every-hours N` / `-EveryHours N`, and cleanup options after `--` / via `-CleanupArgs`. Always pass the user's code roots, or worktrees inside repositories are never cleaned: `schedule.sh install -- --code-root ~/dev` or `schedule.ps1 install -CleanupArgs '-CodeRoot', 'X:\'`. Rerun install after updating the skill.
 
 ## Inspect
 
