@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildArgs, readEvents, run } from './reviewer.mjs';
+import { buildArgs, CLAUDE_REVIEWER_SETTINGS, readEvents, run } from './reviewer.mjs';
 
 const request = { provider: 'codex', model: 'frontier-test', effort: 'high', cwd: '.', promptFile: 'brief.md', roundId: 'r1' };
 test('both providers explicitly preserve medium/high on exact-session resume', () => {
@@ -17,6 +17,16 @@ test('both providers explicitly preserve medium/high on exact-session resume', (
     assert.ok(!args.some(v => /bypass/i.test(v)));
   }
   for (const effort of ['low', 'ultra', 'max']) assert.throws(() => buildArgs({ ...request, effort }));
+});
+test('the Claude reviewer runs restricted: user settings cannot pre-approve writes', () => {
+  const args = buildArgs({ ...request, provider: 'claude' });
+  for (const flag of ['--restricted', '--strict-mcp-config']) assert.ok(args.includes(flag), flag);
+  assert.deepEqual(JSON.parse(args[args.indexOf('--settings') + 1]), CLAUDE_REVIEWER_SETTINGS);
+  assert.equal(CLAUDE_REVIEWER_SETTINGS.useAutoModeDuringPlan, false);
+  const resumed = buildArgs({ ...request, provider: 'claude' }, 'reviewer-session');
+  for (const flag of ['--restricted', '--strict-mcp-config', '--settings']) assert.ok(resumed.includes(flag), flag);
+  assert.equal(args[args.indexOf('--permission-mode') + 1], 'plan');
+  assert.equal(args[args.indexOf('--permission-prompts') + 1], 'none');
 });
 test('a partial or failed turn is not a completed review', () => {
   assert.equal(readEvents('codex', JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'Looks fine' } })).completed, false);

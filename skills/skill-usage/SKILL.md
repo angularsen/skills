@@ -16,7 +16,7 @@ Run `python3 scripts/skill-usage.py --publish` from this skill's folder (Windows
 - installed skills with no invocations;
 - per phrase category (ship/babysit, merge go-ahead, don't merge, wrap up, retry/resume, Slack report, "shorter", screenshots, review requests): how many user messages matched.
 
-Counts only: never copy message text into a snapshot, a report or a commit. `--publish` pushes every unpublished snapshot to the private metrics repo (`SKILLS_METRICS_REPO`, default `angularsen/agent-metrics`), cloning it into `~/.agents/metrics` on first use. It commits only snapshot files, needs `gh`, and refuses a repo that is not private or a folder that is not that repo's clone; a failed push is retried on the next run. The bootstrap's weekly update runs it with `--if-due 14`, so each machine adds a snapshot every two weeks.
+Counts only: never copy message text into a snapshot, a report or a commit. `--publish` pushes every unpublished snapshot to the private metrics repo (`SKILLS_METRICS_REPO`, default `agent-metrics` under the GitHub account `gh` is signed in to; create it as a private repo first), cloning it into `~/.agents/metrics` on first use. It commits only snapshot files, needs `gh`, and refuses a repo that is not private or a folder that is not that repo's clone; a failed push is retried on the next run. The bootstrap's weekly update runs it with `--if-due 14`, so each machine adds a snapshot every two weeks.
 
 ## 2. Compare
 

@@ -234,5 +234,50 @@ class PublishTests(unittest.TestCase):
         self.assertTrue(su.ensure_clone(self.out, "angularsen/agent-metrics"))
 
 
+class MetricsRepoTest(unittest.TestCase):
+    def run_with(self, env, login="someone", rc=0, gh=True):
+        result = SimpleNamespace(returncode=rc, stdout=login + "\n", stderr="")
+        with mock.patch.dict(os.environ, env, clear=False), \
+                mock.patch.object(su.shutil, "which", return_value="/bin/gh" if gh else None), \
+                mock.patch.object(su.subprocess, "run", return_value=result) as run:
+            if "SKILLS_METRICS_REPO" not in env:
+                os.environ.pop("SKILLS_METRICS_REPO", None)
+            return su.metrics_repo(), run
+
+    def test_override_wins_without_calling_gh(self):
+        repo, run = self.run_with({"SKILLS_METRICS_REPO": "org/metrics"})
+        self.assertEqual(repo, "org/metrics")
+        run.assert_not_called()
+
+    def test_default_is_the_signed_in_users_repo(self):
+        repo, run = self.run_with({"GH_HOST": "ghe.example.com"}, login="someone")
+        self.assertEqual(repo, "someone/agent-metrics")
+        self.assertEqual(run.call_args.kwargs["env"]["GH_HOST"], "github.com")
+
+    def test_no_repo_when_gh_is_missing_or_signed_out(self):
+        self.assertIsNone(self.run_with({}, gh=False)[0])
+        self.assertIsNone(self.run_with({}, rc=1, login="")[0])
+        self.assertIsNone(self.run_with({}, login="bad/login")[0])
+
+
+class PrivateRepoTest(unittest.TestCase):
+    def check(self, stdout, rc=0, repo="me/agent-metrics"):
+        result = SimpleNamespace(returncode=rc, stdout=stdout, stderr="")
+        with mock.patch.dict(os.environ, {"GH_HOST": "ghe.example.com"}), \
+                mock.patch.object(su.shutil, "which", return_value="/bin/gh"), \
+                mock.patch.object(su.subprocess, "run", return_value=result) as run:
+            ok = su.private_repo(repo)
+        self.assertEqual(run.call_args.kwargs["env"]["GH_HOST"], "github.com")  # never the enterprise host
+        return ok
+
+    def test_private_repo_with_the_requested_name_passes(self):
+        self.assertTrue(self.check("Me/Agent-Metrics PRIVATE\n"))
+
+    def test_public_missing_or_redirected_repos_fail(self):
+        self.assertFalse(self.check("me/agent-metrics PUBLIC\n"))
+        self.assertFalse(self.check("", rc=1))
+        self.assertFalse(self.check("someone-else/agent-metrics PRIVATE\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

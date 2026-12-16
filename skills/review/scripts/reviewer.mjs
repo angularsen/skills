@@ -15,6 +15,8 @@ export function validateRequest(r) {
   if (r.model.startsWith('-')) throw Error('Invalid model');
 }
 
+export const CLAUDE_REVIEWER_SETTINGS = { disableAutoMode: 'disable', useAutoModeDuringPlan: false };
+
 export function buildArgs(r, sessionId) {
   validateRequest(r);
   if (r.provider === 'codex') {
@@ -23,7 +25,12 @@ export function buildArgs(r, sessionId) {
       '--model', r.model, '--json'];
     return sessionId ? [...args, 'resume', sessionId, '-'] : [...args, '-'];
   }
-  const args = ['--print', '--model', r.model, '--effort', r.effort,
+  // Read-only reviewer: --restricted ignores user, project and local settings (their allow rules and MCP servers)
+  // and confines file tools to cwd; --strict-mcp-config starts no MCP servers; auto mode is off, so no classifier
+  // approves a command; with nobody to answer prompts, anything not read-only is denied. Managed (admin) settings
+  // still apply.
+  const args = ['--print', '--model', r.model, '--effort', r.effort, '--restricted', '--strict-mcp-config',
+    '--settings', JSON.stringify(CLAUDE_REVIEWER_SETTINGS),
     '--permission-mode', 'plan', '--permission-prompts', 'none',
     '--tools', 'Read,Glob,Grep,Bash', '--output-format', 'stream-json', '--verbose'];
   return sessionId ? [...args, '--resume', sessionId] : args;
