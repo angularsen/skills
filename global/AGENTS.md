@@ -22,6 +22,7 @@ Reply in the language the user writes in. Code, comments, docs, commit messages 
 - Retry transient failures (network errors, 5xx, proxy 403s, rate limits) with backoff before reporting them.
 - After a compaction, a resume or a restart, continue the task in progress; end the turn only when the work is done or needs the user.
 - Collect every secret a task needs up front and request them together (1Password CLI, or `request_secret` in T3 Code). Keep working on other parts while an approval is pending, and retry a timed-out approval once before asking.
+- When delegating to several agents at once, give each its own scratch folder; a shared folder mixes up their files.
 
 ## Commits and PRs
 
