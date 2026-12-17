@@ -21,6 +21,7 @@ A sync request authorizes updating the PR's own branch, including a force-with-l
 Follow the repository's convention: merge the base into the branch where PRs are squash-merged, rebase where history is kept linear. When the repository says nothing, merge.
 
 - Resolve conflicts preserving both sides' intent and the base's newer invariants. A conflict that reveals a clash of designs is a REWORK signal, not something to paper over.
+- Stacked on a parent that has since been squash-merged: build the merge from the base plus only the PR's own commits, so files the parent later replaced (renamed migrations, moved tests) don't come back.
 - Changed submodules are separate repositories: update them deepest-first, then record the parent's gitlinks.
 - Run the checks that cover the touched area. After a rebase, compare with `git range-diff` that each commit still does what it did.
 - Push to the PR's own remote and branch, naming both. After a rebase, push with `--force-with-lease=<branch>:<remote head SHA recorded in step 1>`, never plain `--force`. When a squash was requested, do not push yet: push once after the squash.

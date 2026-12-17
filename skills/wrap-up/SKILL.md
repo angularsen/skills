@@ -38,9 +38,11 @@ With nothing outstanding, the recap is just the follow-ups (or nothing) and wrap
 
 ## 4. Clean up
 
+Run one destructive action per command (one removal, one deletion, one script run), so a denied call blocks only that step and the receipt can name it.
+
 Every branch:
 
-1. Delete scratch, so it is not swept into a recovery save.
+1. Delete scratch, so it is not swept into a recovery save. That includes the session's files in the harness scratchpad, which settling does not clear; worktrees in it are handled below. If the harness denies a deletion, do not retry it: list the path and its size in the receipt, and suggest a permission rule that allows deleting under the session's scratchpad.
 2. Run `scripts/save-recovery.sh --prune` from this skill's folder; it deletes recovery folders older than 7 days. The weekly bootstrap update prunes too.
 
 **Done** (nothing outstanding):
