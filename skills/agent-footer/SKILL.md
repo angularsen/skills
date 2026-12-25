@@ -28,13 +28,13 @@ Agent-Host: my-mac
 Agent-Session: [Shorter PR titles][session]
 ```
 
-**Public repos** get no personal details: when the repo is public (`gh repo view --json visibility -q .visibility` prints `PUBLIC`, or the remote is not on GitHub and the repo is known to be public), drop the account and host lines:
+**Public repos** get only the model line: when the repo is public (`gh repo view --json visibility -q .visibility` prints `PUBLIC`, or the remote is not on GitHub and the repo is known to be public), keep `Agent:` and drop everything else, including the account, host, harness and session lines and the `[session]` link. Sessions, harness and machine details only help in private repos:
 
 ```bash
-FOOTER=$(python3 <this skill>/scripts/agent-footer.py "<label>" | grep -v -e '^Agent-Account:' -e '^Agent-Host:')
+FOOTER=$(python3 <this skill>/scripts/agent-footer.py "<label>" | grep '^Agent:')
 ```
 
-Then read every remaining line, including the link definitions. The session name comes from the thread title and `Agent-Runner` from the environment: if either names a person, customer or address, set `AGENT_SESSION_NAME` to a neutral description of the work, or unset `AGENT_RUNNER`, and generate it again.
+In private repos, read every line, including the link definitions. The session name comes from the thread title and `Agent-Runner` from the environment: if either names a person, customer or address, set `AGENT_SESSION_NAME` to a neutral description of the work, or unset `AGENT_RUNNER`, and generate it again.
 
 The session name is read at call time, so regenerate the footer for each commit or PR; never copy an old one. If the script exits non-zero, fix the cause or set the override it names (`AGENT_MODEL_LABEL`, `AGENT_HARNESS`, `AGENT_HOST`, `AGENT_ACCOUNT`, `AGENT_SESSION_ID`, `AGENT_SESSION_NAME`, `AGENT_SESSION_URL`). A wrong session is worse than none.
 

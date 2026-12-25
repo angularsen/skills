@@ -84,7 +84,7 @@ Trigger it with "wrap up", "settle" or "we done here?". It replaces `retro`, now
 
 ## Agent footer
 
-Generates the `Agent-*` provenance footer (model, harness, host, session link) for commit messages and PR descriptions in repos without their own convention, in place of `Co-Authored-By`. The script is a copy of the one in my work wiki; `scripts/check-footer-parity.py` checks the code still matches.
+Generates the `Agent-*` provenance footer (model, harness, host, session link) for commit messages and PR descriptions in repos without their own convention, in place of `Co-Authored-By`. Public repos get only the model line. The script is a copy of the one in my work wiki; `scripts/check-footer-parity.py` checks the code still matches.
 
 ## Slack voice
 
