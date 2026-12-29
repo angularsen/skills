@@ -23,6 +23,7 @@ Reply in the language the user writes in. Code, comments, docs, commit messages 
 - After a compaction, a resume or a restart, continue the task in progress; end the turn only when the work is done or needs the user.
 - Collect every secret a task needs up front and request them together (1Password CLI, or `request_secret` in T3 Code). Keep working on other parts while an approval is pending, and retry a timed-out approval once before asking.
 - When delegating to several agents at once, give each its own scratch folder; a shared folder mixes up their files.
+- Fix the warnings your change introduces before calling it done: fix the code or the docs, never suppress the rule; list them as follow-ups only when the fix needs a decision.
 
 ## Commits and PRs
 
