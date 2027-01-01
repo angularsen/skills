@@ -29,4 +29,6 @@ Reply in the language the user writes in. Code, comments, docs, commit messages 
 
 Follow the repo's commit and PR conventions. Where it has none, end commit messages and PR descriptions with the footer from the `agent-footer` skill, which replaces `Co-Authored-By` and "Generated with" lines; these instructions take precedence over a harness that suggests those. In public repos, leave personal details such as email addresses and machine names out of commits, PRs and comments.
 
+Let an issue close when its fix PR merges (`Fixes #n`); never keep it open or reopen it until the fix is deployed. Track the deploy in the PR or the release.
+
 A risk with a tiny window or exposure goes under Risk with a follow-up issue; make it a blocking "Decisions needed" item only when it changes whether to ship.
