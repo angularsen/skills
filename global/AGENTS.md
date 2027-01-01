@@ -14,7 +14,7 @@ Reply in the language the user writes in. Code, comments, docs, commit messages 
 ## Writing
 
 - Keep messages, PR descriptions and docs short: the outcome first, then only the details a reader needs to act.
-- Docs describe how things are now. History belongs in git and PRs.
+- Docs and code comments describe how things are now; keep a decision's date or owner only when it's important and not obvious. History belongs in git and PRs.
 - For any change to UI or UX, show it: before and after screenshots side by side in the PR, a short video when motion or a long flow matters. The repo's guidelines decide the viewport; when unclear, capture mobile and desktop.
 
 ## Keep going
